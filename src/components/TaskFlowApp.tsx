@@ -21,6 +21,7 @@ import {
   WifiOff,
   X,
 } from "lucide-react";
+import Image from "next/image";
 import { useTaskFlow } from "@/contexts/TaskFlowProvider";
 import type { AppView, Task, TaskStatus } from "@/types/task";
 import { cn } from "@/lib/utils";
@@ -152,11 +153,12 @@ export function TaskFlowApp() {
           onClick={() => navigate("dashboard")}
           className="flex items-center gap-2.5 text-left"
         >
-          <img
+          <Image
             src="/icons/icon-192.png"
             alt="TaskFlow AI logo"
             width={34}
             height={34}
+            unoptimized
             className="h-[34px] w-[34px] shrink-0 rounded-xl object-cover shadow-sm"
           />
           <div>
@@ -328,11 +330,12 @@ export function TaskFlowApp() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[var(--bg)]">
         <div className="flex flex-col items-center gap-3">
-          <img
+          <Image
             src="/icons/icon-192.png"
             alt="TaskFlow AI"
             width={44}
             height={44}
+            unoptimized
             className="h-11 w-11 rounded-2xl object-cover"
           />
           <p className="text-sm font-medium text-[var(--text-muted)]">Loading TaskFlow AI...</p>
@@ -386,11 +389,12 @@ export function TaskFlowApp() {
               <Menu className="h-5 w-5" />
             </button>
             <div className="flex items-center gap-2">
-              <img
+              <Image
                 src="/icons/icon-192.png"
                 alt="TaskFlow AI"
                 width={26}
                 height={26}
+                unoptimized
                 className="h-[26px] w-[26px] shrink-0 rounded-lg object-cover"
               />
               <span className="text-sm font-bold text-[var(--text)]">TaskFlow AI</span>

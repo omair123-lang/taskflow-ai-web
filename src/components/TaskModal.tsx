@@ -74,35 +74,37 @@ export function TaskModal({
 
   useEffect(() => {
     if (!isOpen) return;
-    setError(null);
-    setAiNote(null);
-    setNewSubtask("");
-    setShowNewCat(false);
-    setNewCatName("");
+    queueMicrotask(() => {
+      setError(null);
+      setAiNote(null);
+      setNewSubtask("");
+      setShowNewCat(false);
+      setNewCatName("");
 
-    if (editingTask) {
-      setTitle(editingTask.title);
-      setDescription(editingTask.description);
-      setStatus(editingTask.status);
-      setPriority(editingTask.priority);
-      setCategoryId(editingTask.category_id ?? "");
-      setTagsInput(editingTask.tags.join(", "));
-      setDueDate(formatTimeInput(editingTask.due_date));
-      setReminderAt(formatDateTimeLocal(editingTask.reminder_at));
-      setRecurrence(editingTask.recurrence);
-      setDraftSubtasks([]);
-    } else {
-      setTitle("");
-      setDescription("");
-      setStatus(defaultStatus);
-      setPriority("medium");
-      setCategoryId(categories[0]?.id ?? "");
-      setTagsInput("");
-      setDueDate(defaultDueDate ? formatTimeInput(defaultDueDate) : "");
-      setReminderAt("");
-      setRecurrence("none");
-      setDraftSubtasks([]);
-    }
+      if (editingTask) {
+        setTitle(editingTask.title);
+        setDescription(editingTask.description);
+        setStatus(editingTask.status);
+        setPriority(editingTask.priority);
+        setCategoryId(editingTask.category_id ?? "");
+        setTagsInput(editingTask.tags.join(", "));
+        setDueDate(formatTimeInput(editingTask.due_date));
+        setReminderAt(formatDateTimeLocal(editingTask.reminder_at));
+        setRecurrence(editingTask.recurrence);
+        setDraftSubtasks([]);
+      } else {
+        setTitle("");
+        setDescription("");
+        setStatus(defaultStatus);
+        setPriority("medium");
+        setCategoryId(categories[0]?.id ?? "");
+        setTagsInput("");
+        setDueDate(defaultDueDate ? formatTimeInput(defaultDueDate) : "");
+        setReminderAt("");
+        setRecurrence("none");
+        setDraftSubtasks([]);
+      }
+    });
   }, [isOpen, editingTask, defaultStatus, defaultDueDate, categories]);
 
   const handleAddSubtask = async () => {

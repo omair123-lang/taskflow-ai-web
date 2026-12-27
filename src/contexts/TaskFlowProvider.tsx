@@ -182,7 +182,7 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
   // Service worker registration & online status listener
   useEffect(() => {
     if (typeof window === "undefined") return;
-    setIsOnline(navigator.onLine);
+    queueMicrotask(() => setIsOnline(navigator.onLine));
     const onOnline = () => {
       setIsOnline(true);
       notify("Back online — changes synced.", "success");
@@ -390,7 +390,7 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [supabase, session?.user, fetchCloudData]);
+  }, [supabase, session, fetchCloudData]);
 
   // Browser notification reminder watcher
   useEffect(() => {
@@ -442,7 +442,7 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
         supabase.from("profiles").update({ theme }).eq("id", session.user.id).then();
       }
     },
-    [usingCloud, supabase, session?.user]
+    [usingCloud, supabase, session]
   );
 
   const updateProfile = useCallback(
@@ -464,7 +464,7 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
       }
       notify("Settings saved.", "success");
     },
-    [usingCloud, supabase, session?.user, notify]
+    [usingCloud, supabase, session, notify]
   );
 
   const signIn = useCallback(
@@ -588,7 +588,7 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
       notify("Task added!", "success");
       return newTask;
     },
-    [usingCloud, session?.user, supabase, notify]
+    [usingCloud, session, supabase, notify]
   );
 
   const updateTask = useCallback(
@@ -609,7 +609,7 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [usingCloud, supabase, notify, session?.user, fetchCloudData]
+    [usingCloud, supabase, notify, session, fetchCloudData]
   );
 
   const toggleTaskComplete = useCallback(
@@ -750,7 +750,7 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
         });
       }
     },
-    [usingCloud, session?.user, tasks, supabase]
+    [usingCloud, session, tasks, supabase]
   );
 
   const addMultipleSubtasks = useCallback(
@@ -788,7 +788,7 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
       }
       notify(`Added ${rows.length} subtasks!`, "success");
     },
-    [usingCloud, session?.user, tasks, supabase, notify]
+    [usingCloud, session, tasks, supabase, notify]
   );
 
   const toggleSubtask = useCallback(
@@ -859,7 +859,7 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
       notify(`Category "${clean}" created.`, "success");
       return cat;
     },
-    [usingCloud, session?.user, supabase, notify]
+    [usingCloud, session, supabase, notify]
   );
 
   const deleteCategory = useCallback(
@@ -912,7 +912,7 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
       }
     }
     notify("Loaded sample tasks to explore!", "success");
-  }, [usingCloud, session?.user, categories, supabase, notify]);
+  }, [usingCloud, session, categories, supabase, notify]);
 
   const clearAllLocalData = useCallback(async () => {
     if (usingCloud && supabase && session?.user) {
@@ -923,7 +923,7 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
       localStorage.removeItem(STORAGE_KEYS.tasks);
     }
     notify("All tasks cleared.", "info");
-  }, [usingCloud, supabase, session?.user, notify]);
+  }, [usingCloud, supabase, session, notify]);
 
   const refreshData = useCallback(async () => {
     if (usingCloud && session?.user) {
@@ -933,7 +933,7 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
       loadLocalData();
       notify("Workspace refreshed.", "info");
     }
-  }, [usingCloud, session?.user, fetchCloudData, loadLocalData, notify]);
+  }, [usingCloud, session, fetchCloudData, loadLocalData, notify]);
 
   const value: TaskFlowContextValue = {
     tasks,
