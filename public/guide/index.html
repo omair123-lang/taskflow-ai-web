@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TaskFlow AI — Interactive Guide (English / Hinglish)</title>
+  <style>
+    :root {
+      --bg: #f7f7f5;
+      --surface: #ffffff;
+      --surface-muted: #f0efea;
+      --border: #e3e2dc;
+      --text: #16181a;
+      --muted: #5c6268;
+      --accent: #0f766e;
+      --accent-soft: #e6f4f1;
+      --accent-fg: #ffffff;
+    }
+    .dark {
+      --bg: #0e1012;
+      --surface: #16191d;
+      --surface-muted: #1c2026;
+      --border: #262b32;
+      --text: #f2f4f5;
+      --muted: #9aa1a9;
+      --accent: #14b8a6;
+      --accent-soft: #102a27;
+      --accent-fg: #06211d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    .wrap { max-width: 900px; margin: 0 auto; padding: 16px; }
+    .topbar {
+      position: sticky; top: 0; z-index: 20;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 14px;
+      display: flex; flex-wrap: wrap; gap: 10px;
+      align-items: center; justify-content: space-between;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.06);
+      margin-bottom: 18px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
+    .logo {
+      width: 32px; height: 32px; border-radius: 10px;
+      background: var(--accent); color: var(--accent-fg);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 800;
+    }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .toggle {
+      display: inline-flex; background: var(--surface-muted);
+      border: 1px solid var(--border); border-radius: 12px; padding: 3px;
+    }
+    .toggle button {
+      border: 0; background: transparent; color: var(--muted);
+      padding: 6px 14px; border-radius: 9px; font-size: 12.5px;
+      font-weight: 700; cursor: pointer; transition: 0.15s;
+    }
+    .toggle button.active {
+      background: var(--accent); color: var(--accent-fg);
+    }
+    .btn {
+      border: 1px solid var(--border); background: var(--surface);
+      color: var(--text); border-radius: 10px; padding: 7px 12px;
+      font-size: 12px; font-weight: 600; cursor: pointer;
+      text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .btn-primary {
+      background: var(--accent); color: var(--accent-fg); border-color: transparent;
+    }
+    .hero {
+      background: #0f766e; color: #fff;
+      border-radius: 18px; padding: 26px 24px; margin-bottom: 16px;
+    }
+    .hero h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -0.02em; }
+    .hero p { margin: 0; color: #d6f3ee; font-size: 14px; }
+    .hero-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .hero-links a {
+      background: rgba(255,255,255,0.16); color: #fff; text-decoration: none;
+      padding: 6px 12px; border-radius: 9px; font-size: 12px; font-weight: 600;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 18px 20px; margin-bottom: 14px;
+    }
+    .sec-title {
+      display: flex; align-items: center; gap: 9px;
+      font-size: 16px; font-weight: 700; margin: 0 0 12px;
+      padding-bottom: 8px; border-bottom: 1px solid var(--border);
+    }
+    .num {
+      width: 24px; height: 24px; border-radius: 7px;
+      background: var(--accent); color: var(--accent-fg);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700; flex-shrink: 0;
+    }
+    p { margin: 0 0 10px; font-size: 13.8px; color: var(--text); }
+    ul { margin: 6px 0 0; padding-left: 18px; }
+    li { margin-bottom: 6px; font-size: 13.4px; color: var(--muted); }
+    li strong { color: var(--text); }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      text-align: left; padding: 9px 10px;
+      border-bottom: 1px solid var(--border); vertical-align: top;
+    }
+    th {
+      background: var(--accent-soft); color: var(--accent);
+      font-weight: 700; font-size: 12px;
+    }
+    td:first-child { font-weight: 600; white-space: nowrap; }
+    .pitch {
+      background: var(--accent-soft); border: 1.5px solid var(--accent);
+      border-radius: 12px; padding: 14px 16px; font-style: italic;
+      font-size: 13.6px; color: var(--text);
+    }
+    .qa { margin-bottom: 12px; }
+    .qa h3 { margin: 0 0 3px; font-size: 13.5px; color: var(--accent); }
+    .qa p { margin: 0; font-size: 13.2px; color: var(--muted); }
+    .footer {
+      text-align: center; font-size: 12px; color: var(--muted);
+      padding: 10px 0 24px;
+    }
+    @media print {
+      .topbar, .hero-links { display: none !important; }
+      body { background: #fff !important; color: #111 !important; }
+      .card { break-inside: avoid; border-color: #ddd; }
+      .hero { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+    @media (max-width: 560px) {
+      td:first-child { white-space: normal; }
+      .hero h1 { font-size: 22px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand">
+        <div class="logo">TF</div>
+        <span>TaskFlow AI Guide</span>
+      </div>
+      <div class="controls">
+        <div class="toggle" role="group" aria-label="Language switch">
+          <button id="btnEn" class="active" onclick="setLang('en')">English</button>
+          <button id="btnHi" onclick="setLang('hi')">Hinglish</button>
+        </div>
+        <button class="btn" id="themeBtn" onclick="toggleTheme()" aria-label="Toggle theme">Theme</button>
+        <button class="btn btn-primary" onclick="window.print()">Save / Print PDF</button>
+        <a class="btn" href="./TaskFlow_AI_Project_Guide.pdf" download>Bilingual PDF</a>
+      </div>
+    </div>
+
+    <div id="content"></div>
+    <div class="footer" id="footer">TaskFlow AI — 100% Free-Tier Stack (Rs. 0)</div>
+  </div>
+
+  <script>
+    const DATA = {
+      en: {
+        subtitle: "Smart AI-Powered To-Do List & Task Management Web App (PWA) — Complete Guide & Viva Notes",
+        openApp: "Open Live App",
+        openRepo: "GitHub Repo",
+        s1Title: "Project Overview",
+        s1Body: "TaskFlow AI is a modern, responsive, mobile-first AI-powered To-Do List and Task Management Web Application (PWA). Built for both desktop and Android mobile browsers, it can be installed via Chrome 'Add to Home screen' and works offline.",
+        s1Bullets: [
+          ["Dual-Mode Storage", "Runs live right now on GitHub Pages using browser localStorage. Adding free Supabase keys automatically enables PostgreSQL cloud Auth, RLS privacy, and Realtime sync."],
+          ["Smart AI Layer", "Server-side Gemini API (free tier) route handlers are ready. When no API key is configured, the built-in Smart Local AI (English/Hinglish NLP) runs seamlessly offline."],
+          ["Zero Paid Cost", "No paid APIs, credit cards, or paid subscriptions required — 100% free-tier stack (Rs. 0)."],
+        ],
+        s2Title: "How to Use the App (Step-by-Step Guide)",
+        s2Head: ["Tab / Section", "Features & How to Use"],
+        s2Rows: [
+          ["Home (Dashboard)", "View Total, Completed, Pending, and Overdue KPIs, Daily Goal bar, Weekly Productivity bar chart, Priority Donut chart, and Focus Queue. Tap 'Load Sample Tasks' or '+ New Task' to start."],
+          ["Tasks (My Tasks)", "Create, edit, complete, search, sort, and filter by Priority, Status, Category, Tag, or Due date. Use the Sparkle button for AI subtask breakdown, drag handles to reorder, and CSV/PDF export."],
+          ["Board (Kanban)", "3 columns: To Do, In Progress, Done. Drag cards across columns on desktop/touch, or tap the left/right arrow buttons on each card for effortless mobile movement."],
+          ["Plan (Calendar)", "Interactive month grid. Tap any date to inspect scheduled tasks and click '+ Add' to create a new task directly for that date."],
+          ["AI (AI Assistant)", "Type naturally in English or Hinglish, or tap 'Speak' for voice input (e.g. 'Finish urgent DSA notes tomorrow #study'). Use 'Parse with AI' and 'Generate Today\\'s Plan'."],
+          ["Archive / Trash", "Open the top-left Menu to archive completed clutter, restore deleted tasks from Trash, permanently delete items, or click 'Empty Trash'."],
+          ["Settings", "Switch Light/Dark/System themes, edit Display Name, Daily Goal, AI Language, Custom Categories with colors, Browser Reminders, CSV/PDF exports, and Supabase Auth."],
+        ],
+        s3Title: "Tech Stack & Languages Used",
+        s3Head: ["Layer", "Technology / Language", "Purpose"],
+        s3Rows: [
+          ["Core Language", "TypeScript (.ts, .tsx)", "Type-safe JavaScript that catches bugs early"],
+          ["Framework", "Next.js (App Router) + React", "Fast UI architecture, routing & server API routes"],
+          ["Styling", "Tailwind CSS + HTML/CSS", "Responsive SaaS UI with Light/Dark CSS theme tokens"],
+          ["Animations", "Framer Motion", "Smooth modals, drawer, toasts & view transitions"],
+          ["Charts", "Recharts", "Weekly Productivity bar & Priority donut charts"],
+          ["Icons", "Lucide React", "Clean, minimalist SaaS vector iconography"],
+          ["Drag & Drop", "@dnd-kit", "Mouse & Android touch sortable lists & Kanban"],
+          ["Validation", "Zod", "Strict client form & server API input validation"],
+          ["Dates & PDF", "date-fns + jsPDF", "Overdue/recurring date math & PDF exports"],
+          ["Voice Input", "Web Speech API", "Browser speech-to-text task entry (en-IN / hi-IN)"],
+          ["Database (Ready)", "Supabase PostgreSQL (SQL)", "Auth, tables, Row Level Security & Realtime sync"],
+          ["AI Engine", "Gemini API + Local NLP", "Server-side Gemini + offline Smart Local AI fallback"],
+          ["Offline PWA", "Manifest + Service Worker", "Installable Android app & offline asset caching"],
+          ["Hosting", "GitHub Pages / Vercel", "Free HTTPS deployment & Git version control"],
+        ],
+        s4Title: "Project Structure & Architecture",
+        s4Bullets: [
+          ["src/components/TaskFlowApp.tsx", "App shell — sidebar, mobile header, bottom nav bar & keyboard shortcuts (N, /, 1-5, T, ?)."],
+          ["src/components/views/", "Focused views: Dashboard, Tasks, Kanban, Calendar, AI Assistant, Archive/Trash, Settings."],
+          ["src/components/TaskModal.tsx", "Create/Edit task dialog with Zod validation, voice input, subtasks & AI Breakdown."],
+          ["src/contexts/TaskFlowProvider.tsx", "Dual-mode state manager: offline localStorage + Supabase PostgreSQL Realtime sync."],
+          ["src/lib/gemini.ts & api/ai/*", "Server-only Gemini REST helper (x-goog-api-key header) keeping secrets off the browser."],
+          ["src/lib/ai-fallback.ts", "Offline NLP engine for English and Hinglish parsing, breakdowns & daily plans."],
+          ["src/lib/export.ts", "Client-side CSV and jsPDF table report generator."],
+          ["supabase/schema.sql", "PostgreSQL schema: profiles, categories, tasks, subtasks, triggers, indexes, Realtime & RLS."],
+        ],
+        s5Title: "Database Schema (Supabase PostgreSQL)",
+        s5Head: ["Table", "Key Columns", "Purpose / Security"],
+        s5Rows: [
+          ["profiles", "id, email, full_name, theme, daily_goal, ai_language", "Auto-created on signup via trigger. RLS: auth.uid() = id."],
+          ["categories", "id, user_id, name, color, created_at", "Default Personal/Work/Study/Health + custom categories."],
+          ["tasks", "id, user_id, category_id, title, status, priority, tags[], due_date, reminder_at, recurrence", "Core task table with indexes & Realtime enabled."],
+          ["subtasks", "id, task_id, user_id, title, is_completed, position", "Cascade delete with parent task. Strict user RLS."],
+        ],
+        s6Title: "30-Second Presentation Pitch",
+        pitch: '"I built TaskFlow AI, a modern, mobile-first AI-powered Task Management SaaS web application. It combines full task CRUD, a Kanban board, interactive Calendar, Recharts analytics, voice task creation, CSV/PDF exports, and AI daily planning. It is engineered with Next.js, React, TypeScript, Tailwind CSS, Framer Motion, and Recharts. The backend includes a Supabase PostgreSQL schema with Row Level Security and server-side Gemini API handlers, plus a PWA offline Smart Local AI fallback so it works even without internet. The source is on GitHub and deployed free on GitHub Pages."',
+        s7Title: "Common Interview & Viva Q&A",
+        qas: [
+          ["Q1. How are API keys protected from exposure?", "All Gemini API calls run exclusively inside Next.js server Route Handlers (/api/ai/*) using the x-goog-api-key header. Secret keys are never shipped to frontend code."],
+          ["Q2. How do you ensure one user cannot view another user's tasks?", "Supabase PostgreSQL Row Level Security (RLS) is enabled on all tables (auth.uid() = user_id), enforcing strict user data isolation at the database layer."],
+          ["Q3. How does the app function offline or without API keys?", "Through a dual-mode architecture: PWA Service Worker and localStorage persist data offline, while ai-fallback.ts handles natural language parsing and planning locally."],
+          ["Q4. What mobile UX optimizations were implemented?", "360px+ responsive grids, thumb-friendly bottom navigation, touch drag-and-drop with arrow fallbacks in Kanban, Web Speech voice input (en-IN / hi-IN), and installable PWA."],
+          ["Q5. Which keyboard shortcuts are supported?", "N (New task), / (Search focus), 1-5 (Switch views), T (Toggle Light/Dark theme), ? (Shortcuts modal), and Esc (Close dialogs)."],
+          ["Q6. What is the total cost of running this project?", "Rs. 0 (100% free tier): Next.js, GitHub Pages hosting, Supabase Free Tier, and Google AI Studio Gemini Free Tier."],
+        ],
+        footer: "TaskFlow AI — English Edition  |  100% Free-Tier Stack (Rs. 0)"
+      },
+      hi: {
+        subtitle: "Smart AI-Powered To-Do List & Task Management Web App (PWA) — Complete Hinglish Guide & Viva Notes",
+        openApp: "Live App Kholo",
+        openRepo: "GitHub Code",
+        s1Title: "Project Overview (Yeh Project Kya Hai?)",
+        s1Body: "TaskFlow AI ek modern, responsive, mobile-first AI-powered To-Do List aur Task Management Web Application (PWA) hai. Ise desktop aur Android mobile browser dono par smooth chalne ke liye design kiya gaya hai. User isse Chrome ke 'Add to Home screen' se asli mobile app ki tarah install kar sakta hai aur yeh offline bhi kaam karta hai.",
+        s1Bullets: [
+          ["Dual-Mode Storage", "Abhi GitHub Pages par browser localStorage mein data safe rehta hai. Supabase keys add karne par PostgreSQL cloud auth, RLS privacy, aur Realtime sync automatic active ho jata hai."],
+          ["Smart AI Layer", "Server-side Gemini API (free tier) ready hai, aur key na hone par built-in Smart Local AI (Hinglish/English NLP) offline kaam karta hai."],
+          ["Zero Paid Cost", "Koi paid API, credit card, ya paid hosting use nahi hua — poora project Rs. 0 free-tier stack par hai."],
+        ],
+        s2Title: "App Ko Kaise Use Karein (Step-by-Step Guide)",
+        s2Head: ["Tab / Section", "Kya Milta Hai & Kaise Use Karein"],
+        s2Rows: [
+          ["Home (Dashboard)", "Total, Completed, Pending, Overdue KPIs, Daily Goal bar, Weekly Productivity bar chart, Priority Donut chart aur Focus Queue. Blank hone par 'Load Sample Tasks' ya '+ New Task' tap karein."],
+          ["Tasks (My Tasks)", "Create, Edit, Complete, Search, Sort & Filters (Priority, Status, Category, Tag, Due date). Sparkle button se AI subtasks breakdown, drag handle se reorder, aur CSV/PDF export."],
+          ["Board (Kanban)", "3 columns: To Do, In Progress, Done. Card ko drag-and-drop karein ya mobile par card ke andar wale left/right arrow buttons se column switch karein."],
+          ["Plan (Calendar)", "Interactive month calendar. Kisi bhi date par tap karke us din ke tasks dekhein aur '+ Add' se directly us date ka task schedule karein."],
+          ["AI (AI Assistant)", "Normal Hinglish/English likhein ya 'Speak' mic se bolein (e.g. 'Kal urgent DSA exam notes finish karna hai #study'). 'Parse with AI' aur 'Generate Today\\'s Plan' use karein."],
+          ["Archive / Trash", "Top-left menu se purane tasks archive karein, ya delete hue tasks Trash se recover / permanently delete / Empty Trash karein."],
+          ["Settings", "Light/Dark/System theme, Display Name, Daily Goal, AI Language (Hinglish/English/Hindi), Custom Categories + Colors, Browser Reminders, CSV/PDF export & Supabase Auth."],
+        ],
+        s3Title: "Tech Stack & Languages Used",
+        s3Head: ["Part", "Technology / Language", "Simple Explanation"],
+        s3Rows: [
+          ["Core Language", "TypeScript (.ts, .tsx)", "JavaScript ka type-safe version jo bugs pehle hi pakadta hai"],
+          ["Framework", "Next.js (App Router) + React", "Fast UI components, routing aur server API handlers"],
+          ["Styling", "Tailwind CSS + HTML/CSS", "Responsive SaaS design, Dark/Light CSS theme tokens"],
+          ["Animations", "Framer Motion", "Smooth modals, mobile drawer, toasts & view transitions"],
+          ["Charts", "Recharts", "Interactive Weekly Productivity bar & Priority donut charts"],
+          ["Icons", "Lucide React", "Clean, modern vector icons"],
+          ["Drag & Drop", "@dnd-kit", "Mouse + Android touch sortable list & Kanban board"],
+          ["Validation", "Zod", "Strict form aur backend request validation"],
+          ["Dates & PDF", "date-fns + jsPDF", "Overdue/recurring date math aur real PDF export"],
+          ["Voice Input", "Web Speech API", "Browser mic se bol kar task banana (en-IN / hi-IN)"],
+          ["Database (Ready)", "Supabase PostgreSQL (SQL)", "Auth, tables, Row Level Security & Realtime sync"],
+          ["AI Engine", "Gemini API + Smart Local AI", "Server-side Gemini + offline Hinglish/English NLP"],
+          ["Offline PWA", "Manifest + Service Worker", "Android Chrome Home screen install + offline cache"],
+          ["Hosting", "GitHub Pages / Vercel", "Free HTTPS live deployment & Git version control"],
+        ],
+        s4Title: "Project Structure & Architecture",
+        s4Bullets: [
+          ["src/components/TaskFlowApp.tsx", "Main shell — desktop sidebar, mobile header, thumb-friendly bottom nav bar & keyboard shortcuts (N, /, 1-5, T, ?)."],
+          ["src/components/views/", "Alag-alag clean screens: DashboardView, TasksView, KanbanView, CalendarView, AiAssistantView, CollectionView, SettingsView."],
+          ["src/components/TaskModal.tsx", "Full Create/Edit form with Zod validation, voice input, subtasks checklist & AI Breakdown button."],
+          ["src/contexts/TaskFlowProvider.tsx", "Central state brain — localStorage offline mode aur Supabase PostgreSQL + Realtime sync dono handle karta hai."],
+          ["src/lib/gemini.ts & api/ai/*", "Server-only Gemini REST helper (x-goog-api-key header) taaki API key frontend mein kabhi leak na ho."],
+          ["src/lib/ai-fallback.ts", "Offline Hinglish/English Smart Local AI parser, subtask breakdown & daily planner."],
+          ["src/lib/export.ts", "Real client-side CSV aur jsPDF table report generator."],
+          ["supabase/schema.sql", "Production PostgreSQL schema: profiles, categories, tasks, subtasks, auto-triggers, indexes, Realtime & RLS policies."],
+        ],
+        s5Title: "Database Schema (Supabase PostgreSQL)",
+        s5Head: ["Table", "Main Columns", "Purpose / Security"],
+        s5Rows: [
+          ["profiles", "id, email, full_name, theme, daily_goal, ai_language", "Auto-created on signup via trigger. RLS: auth.uid() = id."],
+          ["categories", "id, user_id, name, color, created_at", "Default Personal/Work/Study/Health + custom categories."],
+          ["tasks", "id, user_id, category_id, title, status, priority, tags[], due_date, reminder_at, recurrence", "Core tasks with indexes & Realtime enabled."],
+          ["subtasks", "id, task_id, user_id, title, is_completed, position", "Cascade delete with parent task. Strict user RLS."],
+        ],
+        s6Title: "Kisi Ko Kaise Samjhayein (30-Second Intro Pitch)",
+        pitch: '"Maine TaskFlow AI banaya hai — ek modern, mobile-first AI-powered Task Management SaaS web app. Ismein users tasks manage karne ke saath Kanban board, Calendar, analytics charts, voice task creation, CSV/PDF export aur AI daily planning use kar sakte hain. Yeh Next.js, React, TypeScript, Tailwind CSS, Framer Motion aur Recharts se bana hai. Backend mein Supabase PostgreSQL schema (with Row Level Security) aur server-side Gemini API integrate kiya hai — saath hi PWA + offline Smart Local AI fallback bhi diya hai taaki app bina internet ke chale. Code GitHub par hai aur live app GitHub Pages par free host kiya gaya hai."',
+        s7Title: "Common Viva / Interview Questions & Answers",
+        qas: [
+          ["Q1. API key ko secure kaise rakha hai?", "Gemini API calls sirf Next.js server Route Handlers (/api/ai/*) se jaati hain x-goog-api-key header ke sath. Browser/frontend mein koi secret key kabhi expose nahi hoti."],
+          ["Q2. Ek user dusre ka data na dekhe iska kya solution hai?", "Supabase PostgreSQL mein Row Level Security (RLS) policies lagayi hain (auth.uid() = user_id), jisse database level par hi strict user privacy guaranteed rehti hai."],
+          ["Q3. Bina internet ya bina API key ke app kaise chalta hai?", "Dual-mode design: PWA Service Worker + localStorage offline data save rakhte hain, aur ai-fallback.ts local NLP engine Hinglish/English tasks parse aur break down karta hai."],
+          ["Q4. Android mobile ke liye kya optimizations kiye hain?", "360px+ responsive layout, thumb-friendly bottom nav bar, touch drag-and-drop + quick Kanban move arrows, Web Speech voice input (en-IN / hi-IN), aur installable PWA."],
+          ["Q5. Keyboard shortcuts kaun-se supported hain?", "N (New task), / (Search focus), 1-5 (Switch tabs), T (Toggle Light/Dark theme), ? (Shortcuts help), aur Esc (Close modal)."],
+          ["Q6. Is project ka budget kitna hai?", "Total budget Rs. 0 (100% free-tier stack): Next.js, GitHub Pages hosting, Supabase Free Tier, aur Google AI Studio Gemini Free Tier."],
+        ],
+        footer: "TaskFlow AI — Hinglish Edition  |  100% Free-Tier Stack (Rs. 0)"
+      }
+    };
+
+    function tableHtml(head, rows) {
+      return `<div class="table-wrap"><table><thead><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    }
+
+    function setLang(lang) {
+      const c = DATA[lang];
+      document.documentElement.lang = lang === "en" ? "en" : "hi";
+      document.getElementById("btnEn").classList.toggle("active", lang === "en");
+      document.getElementById("btnHi").classList.toggle("active", lang === "hi");
+      document.getElementById("footer").textContent = c.footer;
+      document.getElementById("content").innerHTML = `
+        <section class="hero">
+          <h1>TaskFlow AI</h1>
+          <p>${c.subtitle}</p>
+          <div class="hero-links">
+            <a href="https://omair123-lang.github.io/taskflow-ai-web/" target="_blank" rel="noopener">${c.openApp}</a>
+            <a href="https://github.com/omair123-lang/taskflow-ai-web" target="_blank" rel="noopener">${c.openRepo}</a>
+          </div>
+        </section>
+        <section class="card">
+          <h2 class="sec-title"><span class="num">1</span>${c.s1Title}</h2>
+          <p>${c.s1Body}</p>
+          <ul>${c.s1Bullets.map(([k, v]) => `<li><strong>${k}:</strong> ${v}</li>`).join("")}</ul>
+        </section>
+        <section class="card">
+          <h2 class="sec-title"><span class="num">2</span>${c.s2Title}</h2>
+          ${tableHtml(c.s2Head, c.s2Rows)}
+        </section>
+        <section class="card">
+          <h2 class="sec-title"><span class="num">3</span>${c.s3Title}</h2>
+          ${tableHtml(c.s3Head, c.s3Rows)}
+        </section>
+        <section class="card">
+          <h2 class="sec-title"><span class="num">4</span>${c.s4Title}</h2>
+          <ul>${c.s4Bullets.map(([k, v]) => `<li><strong>${k}:</strong> ${v}</li>`).join("")}</ul>
+        </section>
+        <section class="card">
+          <h2 class="sec-title"><span class="num">5</span>${c.s5Title}</h2>
+          ${tableHtml(c.s5Head, c.s5Rows)}
+        </section>
+        <section class="card">
+          <h2 class="sec-title"><span class="num">6</span>${c.s6Title}</h2>
+          <div class="pitch">${c.pitch}</div>
+        </section>
+        <section class="card">
+          <h2 class="sec-title"><span class="num">7</span>${c.s7Title}</h2>
+          ${c.qas.map(([q, a]) => `<div class="qa"><h3>${q}</h3><p>${a}</p></div>`).join("")}
+        </section>
+      `;
+      try { localStorage.setItem("taskflow_guide_lang", lang); } catch {}
+    }
+
+    function toggleTheme() {
+      const dark = document.documentElement.classList.toggle("dark");
+      try { localStorage.setItem("taskflow_guide_theme", dark ? "dark" : "light"); } catch {}
+    }
+
+    (function init() {
+      try {
+        if (localStorage.getItem("taskflow_guide_theme") === "dark") {
+          document.documentElement.classList.add("dark");
+        }
+        const saved = localStorage.getItem("taskflow_guide_lang");
+        setLang(saved === "en" ? "en" : "hi");
+      } catch {
+        setLang("hi");
+      }
+    })();
+  </script>
+</body>
+</html>
