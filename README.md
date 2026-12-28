@@ -1,6 +1,11 @@
 # TaskFlow AI (100% Free-Tier SaaS Stack)
 
+[![Live App](https://img.shields.io/badge/Live%20App-GitHub%20Pages-0F766E?style=flat&logo=github)](https://omair123-lang.github.io/taskflow-ai-web/)
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fomair123-lang%2Ftaskflow-ai-web&project-name=taskflow-ai&repository-name=taskflow-ai-web)
+
+- **Live App (Free HTTPS + PWA):** https://omair123-lang.github.io/taskflow-ai-web/
+- **Complete Hinglish Guide & Viva Notes:** [`PROJECT_GUIDE.md`](PROJECT_GUIDE.md)
+- **Downloadable PDF Guide:** [`docs/TaskFlow_AI_Project_Guide.pdf`](docs/TaskFlow_AI_Project_Guide.pdf)
 
 Smart AI-powered To-Do List & Task Management Web App built with **Next.js (App Router)**, **React**, **TypeScript**, **Tailwind CSS**, **Framer Motion**, **Recharts**, **Supabase PostgreSQL (Free Tier)**, and **Gemini API (Free Tier)**.
 
