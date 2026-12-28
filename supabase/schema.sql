@@ -166,19 +166,42 @@ create policy "Users can manage own categories"
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
--- Tasks policies
+-- Ensure subtasks has updated_at on existing installations (safe idempotent migration)
+alter table public.subtasks add column if not exists updated_at timestamptz not null default now();
+
+drop trigger if exists set_subtasks_updated_at on public.subtasks;
+create trigger set_subtasks_updated_at
+  before update on public.subtasks
+  for each row execute function public.handle_updated_at();
+
+-- Tasks policies (strict ownership including optional category_id ownership check)
 drop policy if exists "Users can manage own tasks" on public.tasks;
 create policy "Users can manage own tasks"
   on public.tasks for all
   using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  with check (
+    auth.uid() = user_id
+    and (
+      category_id is null
+      or exists (
+        select 1 from public.categories c
+        where c.id = category_id and c.user_id = auth.uid()
+      )
+    )
+  );
 
--- Subtasks policies
+-- Subtasks policies (strict ownership of both subtask and parent task)
 drop policy if exists "Users can manage own subtasks" on public.subtasks;
 create policy "Users can manage own subtasks"
   on public.subtasks for all
   using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  with check (
+    auth.uid() = user_id
+    and exists (
+      select 1 from public.tasks t
+      where t.id = task_id and t.user_id = auth.uid()
+    )
+  );
 
 -- ----------------------------------------------------------------------------
 -- 9. ENABLE REALTIME SUBSCRIPTIONS

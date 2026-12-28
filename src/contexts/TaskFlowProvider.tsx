@@ -23,6 +23,15 @@ import type {
 import { getSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { assetUrl, generateId, getNextRecurringDate } from "@/lib/utils";
 import { createSampleDataset } from "@/lib/sample-data";
+import {
+  applyPendingOpsToTasks,
+  enqueueSyncOp,
+  getRetryDelayMs,
+  loadSyncQueue,
+  saveSyncQueue,
+  type NewSyncOp,
+  type SyncOperation,
+} from "@/lib/offline-queue";
 
 export interface ToastItem {
   id: string;
@@ -74,6 +83,7 @@ interface TaskFlowContextValue {
   isLoading: boolean;
   isOnline: boolean;
   isSyncing: boolean;
+  pendingSyncCount: number;
   toasts: ToastItem[];
   resolvedTheme: "light" | "dark";
   // Toast
@@ -81,7 +91,11 @@ interface TaskFlowContextValue {
   dismissToast: (id: string) => void;
   // Theme & Profile
   setTheme: (theme: ThemeMode) => void;
-  updateProfile: (patch: Partial<Pick<UserProfile, "full_name" | "daily_goal" | "notifications_enabled" | "ai_language" | "theme">>) => Promise<void>;
+  updateProfile: (
+    patch: Partial<
+      Pick<UserProfile, "full_name" | "daily_goal" | "notifications_enabled" | "ai_language" | "theme">
+    >
+  ) => Promise<void>;
   // Auth
   signIn: (email: string, password: string) => Promise<{ error?: string }>;
   signUp: (email: string, password: string, fullName: string) => Promise<{ error?: string; message?: string }>;
@@ -100,6 +114,7 @@ interface TaskFlowContextValue {
   // Subtasks
   addSubtask: (taskId: string, title: string) => Promise<void>;
   addMultipleSubtasks: (taskId: string, titles: string[]) => Promise<void>;
+  updateSubtask: (taskId: string, subtaskId: string, title: string) => Promise<void>;
   toggleSubtask: (taskId: string, subtaskId: string) => Promise<void>;
   deleteSubtask: (taskId: string, subtaskId: string) => Promise<void>;
   // Categories
@@ -113,6 +128,12 @@ interface TaskFlowContextValue {
 
 const TaskFlowContext = createContext<TaskFlowContextValue | null>(null);
 
+function stripSubtasks(task: Task): Omit<Task, "subtasks"> {
+  const { subtasks, ...rest } = task;
+  void subtasks;
+  return rest;
+}
+
 export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
   const supabase = useMemo(() => getSupabaseBrowserClient(), []);
   const [session, setSession] = useState<Session | null>(null);
@@ -122,6 +143,7 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [isSyncing, setIsSyncing] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
+  const [pendingSyncCount, setPendingSyncCount] = useState(0);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">("light");
   const [aiStatus, setAiStatus] = useState<AiStatusInfo>({
@@ -131,7 +153,22 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
   });
 
   const remindedIdsRef = useRef<Set<string>>(new Set());
+  const profileRef = useRef<UserProfile>(DEFAULT_PROFILE);
+  const tasksRef = useRef<Task[]>([]);
+  const queueRef = useRef<SyncOperation[]>([]);
+  const flushingRef = useRef(false);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastLoadedUserRef = useRef<string | null>(null);
+
   const usingCloud = Boolean(supabase && session?.user);
+
+  useEffect(() => {
+    profileRef.current = profile;
+  }, [profile]);
+
+  useEffect(() => {
+    tasksRef.current = tasks;
+  }, [tasks]);
 
   const notify = useCallback((message: string, type: ToastItem["type"] = "info") => {
     const id = generateId();
@@ -145,22 +182,169 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  // Persist local cache whenever tasks/categories/profile update in local mode
-  const saveLocalCache = useCallback(
-    (nextTasks: Task[], nextCategories: Category[], nextProfile: UserProfile) => {
+  // Persist local cache scoped by user when authenticated or shared key in local mode
+  const getCacheKeys = useCallback((userId: string | null) => {
+    if (!userId || userId === LOCAL_USER_ID) return STORAGE_KEYS;
+    return {
+      tasks: `${STORAGE_KEYS.tasks}:${userId}`,
+      categories: `${STORAGE_KEYS.categories}:${userId}`,
+      profile: `${STORAGE_KEYS.profile}:${userId}`,
+      reminded: `${STORAGE_KEYS.reminded}:${userId}`,
+    };
+  }, []);
+
+  const saveCache = useCallback(
+    (userId: string | null, nextTasks: Task[], nextCategories: Category[], nextProfile: UserProfile) => {
       if (typeof window === "undefined") return;
+      const keys = getCacheKeys(userId);
       try {
-        localStorage.setItem(STORAGE_KEYS.tasks, JSON.stringify(nextTasks));
-        localStorage.setItem(STORAGE_KEYS.categories, JSON.stringify(nextCategories));
-        localStorage.setItem(STORAGE_KEYS.profile, JSON.stringify(nextProfile));
+        localStorage.setItem(keys.tasks, JSON.stringify(nextTasks));
+        localStorage.setItem(keys.categories, JSON.stringify(nextCategories));
+        localStorage.setItem(keys.profile, JSON.stringify(nextProfile));
       } catch {
         // Ignore quota errors
       }
     },
-    []
+    [getCacheKeys]
   );
 
-  // Load theme preference and apply class on <html>
+  const loadCache = useCallback(
+    (userId: string | null) => {
+      if (typeof window === "undefined") return;
+      const keys = getCacheKeys(userId);
+      try {
+        const savedTasks = localStorage.getItem(keys.tasks);
+        const savedCategories = localStorage.getItem(keys.categories);
+        const savedProfile = localStorage.getItem(keys.profile);
+
+        if (savedTasks) setTasks(JSON.parse(savedTasks) as Task[]);
+        else setTasks([]);
+
+        if (savedCategories) {
+          const parsedCats = JSON.parse(savedCategories) as Category[];
+          setCategories(parsedCats.length > 0 ? parsedCats : DEFAULT_CATEGORIES);
+        } else {
+          setCategories(DEFAULT_CATEGORIES);
+        }
+
+        if (savedProfile) {
+          setProfile({ ...DEFAULT_PROFILE, ...(JSON.parse(savedProfile) as Partial<UserProfile>) });
+        }
+      } catch {
+        setTasks([]);
+        setCategories(DEFAULT_CATEGORIES);
+      }
+    },
+    [getCacheKeys]
+  );
+
+  const queueOp = useCallback((userId: string, op: NewSyncOp) => {
+    const nextQueue = enqueueSyncOp(queueRef.current, op);
+    queueRef.current = nextQueue;
+    saveSyncQueue(userId, nextQueue);
+    setPendingSyncCount(nextQueue.length);
+  }, []);
+
+  const executeSingleOp = useCallback(
+    async (op: SyncOperation): Promise<{ error: string | null }> => {
+      if (!supabase) return { error: "Supabase not configured" };
+
+      if (op.kind === "upsert_task") {
+        const { error } = await supabase.from("tasks").upsert(op.payload, { onConflict: "id" });
+        return { error: error?.message ?? null };
+      }
+      if (op.kind === "update_task") {
+        const { error } = await supabase.from("tasks").update(op.patch).eq("id", op.taskId);
+        return { error: error?.message ?? null };
+      }
+      if (op.kind === "delete_task") {
+        const { error } = await supabase.from("tasks").delete().eq("id", op.taskId);
+        return { error: error?.message ?? null };
+      }
+      if (op.kind === "upsert_subtask") {
+        const { error } = await supabase.from("subtasks").upsert(op.payload, { onConflict: "id" });
+        return { error: error?.message ?? null };
+      }
+      if (op.kind === "update_subtask") {
+        const { error } = await supabase.from("subtasks").update(op.patch).eq("id", op.subtaskId);
+        return { error: error?.message ?? null };
+      }
+      if (op.kind === "delete_subtask") {
+        const { error } = await supabase.from("subtasks").delete().eq("id", op.subtaskId);
+        return { error: error?.message ?? null };
+      }
+      if (op.kind === "upsert_category") {
+        const { error } = await supabase
+          .from("categories")
+          .upsert(op.payload, { onConflict: "id" });
+        return { error: error?.message ?? null };
+      }
+      if (op.kind === "delete_category") {
+        const { error } = await supabase.from("categories").delete().eq("id", op.categoryId);
+        return { error: error?.message ?? null };
+      }
+      const { error } = await supabase.from("profiles").update(op.patch).eq("id", op.userId);
+      return { error: error?.message ?? null };
+    },
+    [supabase]
+  );
+
+  const flushSyncQueueRef = useRef<(userId: string) => Promise<void>>(async () => {});
+
+  const flushSyncQueue = useCallback(
+    async (userId: string) => {
+      if (!supabase || flushingRef.current) return;
+      if (typeof navigator !== "undefined" && !navigator.onLine) return;
+
+      const currentQueue = loadSyncQueue(userId);
+      queueRef.current = currentQueue;
+      setPendingSyncCount(currentQueue.length);
+      if (currentQueue.length === 0) return;
+
+      flushingRef.current = true;
+      setIsSyncing(true);
+      const remaining: SyncOperation[] = [];
+      let syncedCount = 0;
+
+      try {
+        for (const op of currentQueue) {
+          const { error } = await executeSingleOp(op);
+          if (error) {
+            remaining.push({ ...op, attempts: op.attempts + 1 });
+          } else {
+            syncedCount += 1;
+          }
+        }
+
+        queueRef.current = remaining;
+        saveSyncQueue(userId, remaining);
+        setPendingSyncCount(remaining.length);
+
+        if (syncedCount > 0 && remaining.length === 0) {
+          notify(`Synced ${syncedCount} offline change(s) to Supabase.`, "success");
+        } else if (remaining.length > 0) {
+          const maxAttempts = Math.max(...remaining.map((r) => r.attempts));
+          if (maxAttempts <= 5) {
+            if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+            const delay = getRetryDelayMs(maxAttempts - 1);
+            retryTimerRef.current = setTimeout(() => {
+              flushSyncQueueRef.current(userId);
+            }, delay);
+          }
+        }
+      } finally {
+        flushingRef.current = false;
+        setIsSyncing(false);
+      }
+    },
+    [supabase, executeSingleOp, notify]
+  );
+
+  useEffect(() => {
+    flushSyncQueueRef.current = flushSyncQueue;
+  }, [flushSyncQueue]);
+
+  // Apply theme preference on <html>
   useEffect(() => {
     if (typeof window === "undefined") return;
     const media = window.matchMedia("(prefers-color-scheme: dark)");
@@ -185,11 +369,16 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
     queueMicrotask(() => setIsOnline(navigator.onLine));
     const onOnline = () => {
       setIsOnline(true);
-      notify("Back online — changes synced.", "success");
+      const userId = session?.user?.id;
+      if (supabase && userId) {
+        flushSyncQueue(userId);
+      } else {
+        notify("Back online — changes saved.", "success");
+      }
     };
     const onOffline = () => {
       setIsOnline(false);
-      notify("You are offline — changes stay saved on device.", "info");
+      notify("You are offline — changes will sync automatically when online.", "info");
     };
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
@@ -210,8 +399,9 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
     return () => {
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOffline);
+      if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
     };
-  }, [notify]);
+  }, [notify, session, supabase, flushSyncQueue]);
 
   // Fetch safe AI/Supabase configuration flags from server (skip on static export)
   useEffect(() => {
@@ -224,39 +414,16 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
       .catch(() => {});
   }, []);
 
-  // Load local data from localStorage
-  const loadLocalData = useCallback(() => {
-    if (typeof window === "undefined") return;
-    try {
-      const savedTasks = localStorage.getItem(STORAGE_KEYS.tasks);
-      const savedCategories = localStorage.getItem(STORAGE_KEYS.categories);
-      const savedProfile = localStorage.getItem(STORAGE_KEYS.profile);
-
-      if (savedTasks) setTasks(JSON.parse(savedTasks) as Task[]);
-      else setTasks([]);
-
-      if (savedCategories) {
-        const parsedCats = JSON.parse(savedCategories) as Category[];
-        setCategories(parsedCats.length > 0 ? parsedCats : DEFAULT_CATEGORIES);
-      } else {
-        setCategories(DEFAULT_CATEGORIES);
-      }
-
-      if (savedProfile) {
-        setProfile({ ...DEFAULT_PROFILE, ...(JSON.parse(savedProfile) as Partial<UserProfile>) });
-      }
-    } catch {
-      setTasks([]);
-      setCategories(DEFAULT_CATEGORIES);
-    }
-  }, []);
-
-  // Fetch authenticated user data from Supabase PostgreSQL
+  // Fetch authenticated user data from Supabase PostgreSQL (merges pending offline ops on top)
   const fetchCloudData = useCallback(
     async (userId: string) => {
       if (!supabase) return;
       setIsSyncing(true);
       try {
+        const pendingQueue = loadSyncQueue(userId);
+        queueRef.current = pendingQueue;
+        setPendingSyncCount(pendingQueue.length);
+
         const [profileRes, catRes, taskRes, subtaskRes] = await Promise.all([
           supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
           supabase.from("categories").select("*").order("created_at", { ascending: true }),
@@ -269,6 +436,8 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
         ]);
 
         if (taskRes.error) throw taskRes.error;
+        if (subtaskRes.error) throw subtaskRes.error;
+        if (catRes.error) throw catRes.error;
 
         const subtasksByTask = new Map<string, Subtask[]>();
         ((subtaskRes.data ?? []) as Subtask[]).forEach((st) => {
@@ -277,20 +446,22 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
           subtasksByTask.set(st.task_id, list);
         });
 
-        const mergedTasks: Task[] = ((taskRes.data ?? []) as Omit<Task, "subtasks">[]).map((t) => ({
+        const serverTasks: Task[] = ((taskRes.data ?? []) as Omit<Task, "subtasks">[]).map((t) => ({
           ...t,
           tags: Array.isArray(t.tags) ? t.tags : [],
           subtasks: subtasksByTask.get(t.id) ?? [],
         }));
 
+        const mergedTasks = applyPendingOpsToTasks(serverTasks, pendingQueue);
         const nextCategories =
           catRes.data && catRes.data.length > 0 ? (catRes.data as Category[]) : DEFAULT_CATEGORIES;
 
         setTasks(mergedTasks);
         setCategories(nextCategories);
 
+        let nextProfile = profileRef.current;
         if (profileRes.data) {
-          const nextProfile: UserProfile = {
+          nextProfile = {
             id: profileRes.data.id,
             email: profileRes.data.email || "",
             full_name: profileRes.data.full_name || "User",
@@ -301,26 +472,29 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
             ai_language: (profileRes.data.ai_language as AiLanguage) || "hinglish",
           };
           setProfile(nextProfile);
-          saveLocalCache(mergedTasks, nextCategories, nextProfile);
-        } else {
-          saveLocalCache(mergedTasks, nextCategories, profile);
+        }
+
+        saveCache(userId, mergedTasks, nextCategories, nextProfile);
+
+        if (pendingQueue.length > 0 && navigator.onLine) {
+          void flushSyncQueueRef.current(userId);
         }
       } catch (err) {
-        console.error(err);
-        notify("Could not sync with Supabase — showing cached data.", "error");
-        loadLocalData();
+        console.error("Supabase sync error:", err);
+        notify("Offline or Supabase unavailable — using cached data.", "info");
+        loadCache(userId);
       } finally {
         setIsSyncing(false);
       }
     },
-    [supabase, saveLocalCache, profile, notify, loadLocalData]
+    [supabase, saveCache, loadCache, notify]
   );
 
-  // Initialize Auth & initial data load
+  // Initialize Auth & initial data load (guarded against double-fetch)
   useEffect(() => {
     let mounted = true;
     async function init() {
-      loadLocalData();
+      loadCache(null);
       if (!supabase) {
         if (mounted) setIsLoading(false);
         return;
@@ -334,6 +508,8 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
       setSession(activeSession);
 
       if (activeSession?.user) {
+        lastLoadedUserRef.current = activeSession.user.id;
+        loadCache(activeSession.user.id);
         await fetchCloudData(activeSession.user.id);
       }
       if (mounted) setIsLoading(false);
@@ -347,10 +523,16 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
-      if (nextSession?.user) {
-        fetchCloudData(nextSession.user.id);
-      } else {
-        loadLocalData();
+      const nextUid = nextSession?.user?.id ?? null;
+      if (nextUid && lastLoadedUserRef.current !== nextUid) {
+        lastLoadedUserRef.current = nextUid;
+        loadCache(nextUid);
+        void fetchCloudData(nextUid);
+      } else if (!nextUid && lastLoadedUserRef.current !== null) {
+        lastLoadedUserRef.current = null;
+        queueRef.current = [];
+        setPendingSyncCount(0);
+        loadCache(null);
       }
     });
 
@@ -358,34 +540,23 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
       mounted = false;
       subscription.unsubscribe();
     };
-  }, [supabase]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [supabase, fetchCloudData, loadCache]);
 
-  // Realtime Supabase PostgreSQL subscription
+  // Realtime Supabase PostgreSQL subscription (stable — won't churn on theme edits)
   useEffect(() => {
     if (!supabase || !session?.user) return;
+    const uid = session.user.id;
     const channel = supabase
-      .channel(`taskflow-sync-${session.user.id}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "tasks" },
-        () => {
-          fetchCloudData(session.user.id);
-        }
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "subtasks" },
-        () => {
-          fetchCloudData(session.user.id);
-        }
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "categories" },
-        () => {
-          fetchCloudData(session.user.id);
-        }
-      )
+      .channel(`taskflow-sync-${uid}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "tasks" }, () => {
+        void fetchCloudData(uid);
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "subtasks" }, () => {
+        void fetchCloudData(uid);
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "categories" }, () => {
+        void fetchCloudData(uid);
+      })
       .subscribe();
 
     return () => {
@@ -429,21 +600,48 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(timer);
   }, [tasks, profile.notifications_enabled]);
 
-  // Sync local storage when in local mode
+  // Always persist cache locally (BOTH local mode AND signed-in cloud mode) so refresh never loses offline work
   useEffect(() => {
-    if (!isLoading && !usingCloud) {
-      saveLocalCache(tasks, categories, profile);
-    }
-  }, [tasks, categories, profile, isLoading, usingCloud, saveLocalCache]);
+    if (isLoading) return;
+    const uid = usingCloud && session?.user ? session.user.id : null;
+    saveCache(uid, tasks, categories, profile);
+  }, [tasks, categories, profile, isLoading, usingCloud, session, saveCache]);
+
+  // Helper: execute Supabase op immediately if online, else persist to retryable outbox
+  const syncOrQueue = useCallback(
+    async (op: NewSyncOp): Promise<boolean> => {
+      if (!usingCloud || !supabase || !session?.user) return true;
+      const userId = session.user.id;
+
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        queueOp(userId, op);
+        return false;
+      }
+
+      const fullOp: SyncOperation = {
+        ...op,
+        id: "live",
+        attempts: 0,
+        createdAt: Date.now(),
+      };
+      const { error } = await executeSingleOp(fullOp);
+      if (error) {
+        queueOp(userId, op);
+        return false;
+      }
+      return true;
+    },
+    [usingCloud, supabase, session, queueOp, executeSingleOp]
+  );
 
   const setTheme = useCallback(
     (theme: ThemeMode) => {
       setProfile((prev) => ({ ...prev, theme }));
       if (usingCloud && supabase && session?.user) {
-        supabase.from("profiles").update({ theme }).eq("id", session.user.id).then();
+        void syncOrQueue({ kind: "update_profile", userId: session.user.id, patch: { theme } });
       }
     },
-    [usingCloud, supabase, session]
+    [usingCloud, supabase, session, syncOrQueue]
   );
 
   const updateProfile = useCallback(
@@ -454,18 +652,17 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
     ) => {
       setProfile((prev) => ({ ...prev, ...patch }));
       if (usingCloud && supabase && session?.user) {
-        const { error } = await supabase
-          .from("profiles")
-          .update(patch)
-          .eq("id", session.user.id);
-        if (error) {
-          notify("Could not update profile in Supabase.", "error");
-          return;
-        }
+        const synced = await syncOrQueue({
+          kind: "update_profile",
+          userId: session.user.id,
+          patch,
+        });
+        notify(synced ? "Settings saved." : "Saved offline — will sync when online.", "success");
+        return;
       }
       notify("Settings saved.", "success");
     },
-    [usingCloud, supabase, session, notify]
+    [usingCloud, supabase, session, syncOrQueue, notify]
   );
 
   const signIn = useCallback(
@@ -499,12 +696,18 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => {
     if (!supabase) return;
+    if (queueRef.current.length > 0 && navigator.onLine && session?.user) {
+      await flushSyncQueue(session.user.id);
+    }
     await supabase.auth.signOut();
+    lastLoadedUserRef.current = null;
+    queueRef.current = [];
+    setPendingSyncCount(0);
     setSession(null);
     setProfile(DEFAULT_PROFILE);
-    loadLocalData();
+    loadCache(null);
     notify("Signed out.", "info");
-  }, [supabase, loadLocalData, notify]);
+  }, [supabase, session, flushSyncQueue, loadCache, notify]);
 
   const createTask = useCallback(
     async (input: TaskInput): Promise<Task | null> => {
@@ -550,46 +753,36 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
       setTasks((prev) => [newTask, ...prev]);
 
       if (usingCloud && supabase && session?.user) {
-        const { error } = await supabase.from("tasks").insert({
-          id: newTask.id,
-          user_id: userId,
-          category_id: newTask.category_id,
-          title: newTask.title,
-          description: newTask.description,
-          status: newTask.status,
-          priority: newTask.priority,
-          tags: newTask.tags,
-          due_date: newTask.due_date,
-          reminder_at: newTask.reminder_at,
-          recurrence: newTask.recurrence,
-          position: 0,
-          is_archived: false,
-          is_trashed: false,
-          completed_at: newTask.completed_at,
+        const taskSynced = await syncOrQueue({
+          kind: "upsert_task",
+          taskId: newTask.id,
+          payload: stripSubtasks(newTask),
         });
-        if (error) {
-          setTasks((prev) => prev.filter((t) => t.id !== newTask.id));
-          notify(`Failed to save task: ${error.message}`, "error");
-          return null;
+        for (const st of subtaskRows) {
+          if (taskSynced) {
+            await syncOrQueue({
+              kind: "upsert_subtask",
+              subtaskId: st.id,
+              taskId: newTask.id,
+              payload: st,
+            });
+          } else {
+            queueOp(userId, {
+              kind: "upsert_subtask",
+              subtaskId: st.id,
+              taskId: newTask.id,
+              payload: st,
+            });
+          }
         }
-        if (subtaskRows.length > 0) {
-          await supabase.from("subtasks").insert(
-            subtaskRows.map((s) => ({
-              id: s.id,
-              task_id: s.task_id,
-              user_id: userId,
-              title: s.title,
-              is_completed: s.is_completed,
-              position: s.position,
-            }))
-          );
-        }
+        notify(taskSynced ? "Task added!" : "Task saved offline — will sync automatically.", "success");
+      } else {
+        notify("Task added!", "success");
       }
 
-      notify("Task added!", "success");
       return newTask;
     },
-    [usingCloud, session, supabase, notify]
+    [usingCloud, session, supabase, syncOrQueue, queueOp, notify]
   );
 
   const updateTask = useCallback(
@@ -603,19 +796,19 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
         const dbPatch = { ...patch } as Record<string, unknown>;
         delete dbPatch.subtasks;
         dbPatch.updated_at = nowIso;
-        const { error } = await supabase.from("tasks").update(dbPatch).eq("id", id);
-        if (error) {
-          notify(`Update failed: ${error.message}`, "error");
-          if (session?.user) fetchCloudData(session.user.id);
-        }
+        await syncOrQueue({
+          kind: "update_task",
+          taskId: id,
+          patch: dbPatch as Partial<Omit<Task, "subtasks">>,
+        });
       }
     },
-    [usingCloud, supabase, notify, session, fetchCloudData]
+    [usingCloud, supabase, syncOrQueue]
   );
 
   const toggleTaskComplete = useCallback(
     async (id: string) => {
-      const target = tasks.find((t) => t.id === id);
+      const target = tasksRef.current.find((t) => t.id === id);
       if (!target) return;
 
       const completing = target.status !== "done";
@@ -624,7 +817,6 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
 
       await updateTask(id, { status: nextStatus, completed_at: completedAt });
 
-      // Automatically schedule next occurrence for recurring tasks
       if (completing && target.recurrence !== "none") {
         const nextDue = getNextRecurringDate(target.due_date, target.recurrence);
         await createTask({
@@ -643,7 +835,7 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
         notify(completing ? "Task completed!" : "Task reopened.", completing ? "success" : "info");
       }
     },
-    [tasks, updateTask, createTask, notify]
+    [updateTask, createTask, notify]
   );
 
   const moveTaskStatus = useCallback(
@@ -686,23 +878,24 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
     async (id: string) => {
       setTasks((prev) => prev.filter((t) => t.id !== id));
       if (usingCloud && supabase) {
-        const { error } = await supabase.from("tasks").delete().eq("id", id);
-        if (error) notify(`Delete failed: ${error.message}`, "error");
+        await syncOrQueue({ kind: "delete_task", taskId: id });
       }
       notify("Task deleted permanently.", "info");
     },
-    [usingCloud, supabase, notify]
+    [usingCloud, supabase, syncOrQueue, notify]
   );
 
   const emptyTrash = useCallback(async () => {
-    const trashedIds = tasks.filter((t) => t.is_trashed).map((t) => t.id);
+    const trashedIds = tasksRef.current.filter((t) => t.is_trashed).map((t) => t.id);
     if (trashedIds.length === 0) return;
     setTasks((prev) => prev.filter((t) => !t.is_trashed));
     if (usingCloud && supabase) {
-      await supabase.from("tasks").delete().in("id", trashedIds);
+      for (const id of trashedIds) {
+        await syncOrQueue({ kind: "delete_task", taskId: id });
+      }
     }
     notify(`Emptied ${trashedIds.length} trashed tasks.`, "success");
-  }, [tasks, usingCloud, supabase, notify]);
+  }, [usingCloud, supabase, syncOrQueue, notify]);
 
   const reorderTasks = useCallback(
     async (orderedIds: string[]) => {
@@ -715,11 +908,13 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
 
       if (usingCloud && supabase) {
         await Promise.all(
-          orderedIds.map((id, idx) => supabase.from("tasks").update({ position: idx }).eq("id", id))
+          orderedIds.map((id, idx) =>
+            syncOrQueue({ kind: "update_task", taskId: id, patch: { position: idx } })
+          )
         );
       }
     },
-    [usingCloud, supabase]
+    [usingCloud, supabase, syncOrQueue]
   );
 
   const addSubtask = useCallback(
@@ -727,7 +922,7 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
       const clean = title.trim();
       if (!clean) return;
       const userId = usingCloud && session?.user ? session.user.id : LOCAL_USER_ID;
-      const task = tasks.find((t) => t.id === taskId);
+      const task = tasksRef.current.find((t) => t.id === taskId);
       const st: Subtask = {
         id: generateId(),
         task_id: taskId,
@@ -741,17 +936,15 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
         prev.map((t) => (t.id === taskId ? { ...t, subtasks: [...t.subtasks, st] } : t))
       );
       if (usingCloud && supabase) {
-        await supabase.from("subtasks").insert({
-          id: st.id,
-          task_id: st.task_id,
-          user_id: userId,
-          title: st.title,
-          is_completed: false,
-          position: st.position,
+        await syncOrQueue({
+          kind: "upsert_subtask",
+          subtaskId: st.id,
+          taskId: st.task_id,
+          payload: st,
         });
       }
     },
-    [usingCloud, session, tasks, supabase]
+    [usingCloud, session, supabase, syncOrQueue]
   );
 
   const addMultipleSubtasks = useCallback(
@@ -759,7 +952,7 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
       const clean = titles.map((t) => t.trim()).filter(Boolean);
       if (clean.length === 0) return;
       const userId = usingCloud && session?.user ? session.user.id : LOCAL_USER_ID;
-      const task = tasks.find((t) => t.id === taskId);
+      const task = tasksRef.current.find((t) => t.id === taskId);
       const startPos = task?.subtasks.length ?? 0;
       const rows: Subtask[] = clean.map((title, idx) => ({
         id: generateId(),
@@ -776,44 +969,76 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
       );
 
       if (usingCloud && supabase) {
-        await supabase.from("subtasks").insert(
-          rows.map((s) => ({
-            id: s.id,
-            task_id: s.task_id,
-            user_id: userId,
-            title: s.title,
-            is_completed: false,
-            position: s.position,
-          }))
-        );
+        for (const st of rows) {
+          await syncOrQueue({
+            kind: "upsert_subtask",
+            subtaskId: st.id,
+            taskId: st.task_id,
+            payload: st,
+          });
+        }
       }
       notify(`Added ${rows.length} subtasks!`, "success");
     },
-    [usingCloud, session, tasks, supabase, notify]
+    [usingCloud, session, supabase, syncOrQueue, notify]
+  );
+
+  const updateSubtask = useCallback(
+    async (taskId: string, subtaskId: string, title: string) => {
+      const clean = title.trim();
+      if (!clean) return;
+      setTasks((prev) =>
+        prev.map((t) =>
+          t.id === taskId
+            ? {
+                ...t,
+                subtasks: t.subtasks.map((s) => (s.id === subtaskId ? { ...s, title: clean } : s)),
+              }
+            : t
+        )
+      );
+      if (usingCloud && supabase) {
+        await syncOrQueue({
+          kind: "update_subtask",
+          subtaskId,
+          taskId,
+          patch: { title: clean },
+        });
+      }
+      notify("Subtask updated.", "success");
+    },
+    [usingCloud, supabase, syncOrQueue, notify]
   );
 
   const toggleSubtask = useCallback(
     async (taskId: string, subtaskId: string) => {
-      let nextVal = false;
+      const targetTask = tasksRef.current.find((t) => t.id === taskId);
+      const targetSub = targetTask?.subtasks.find((s) => s.id === subtaskId);
+      if (!targetSub) return;
+      const nextVal = !targetSub.is_completed;
+
       setTasks((prev) =>
         prev.map((t) => {
           if (t.id !== taskId) return t;
           return {
             ...t,
-            subtasks: t.subtasks.map((s) => {
-              if (s.id !== subtaskId) return s;
-              nextVal = !s.is_completed;
-              return { ...s, is_completed: nextVal };
-            }),
+            subtasks: t.subtasks.map((s) =>
+              s.id === subtaskId ? { ...s, is_completed: nextVal } : s
+            ),
           };
         })
       );
 
       if (usingCloud && supabase) {
-        await supabase.from("subtasks").update({ is_completed: nextVal }).eq("id", subtaskId);
+        await syncOrQueue({
+          kind: "update_subtask",
+          subtaskId,
+          taskId,
+          patch: { is_completed: nextVal },
+        });
       }
     },
-    [usingCloud, supabase]
+    [usingCloud, supabase, syncOrQueue]
   );
 
   const deleteSubtask = useCallback(
@@ -824,10 +1049,10 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
         )
       );
       if (usingCloud && supabase) {
-        await supabase.from("subtasks").delete().eq("id", subtaskId);
+        await syncOrQueue({ kind: "delete_subtask", subtaskId, taskId });
       }
     },
-    [usingCloud, supabase]
+    [usingCloud, supabase, syncOrQueue]
   );
 
   const createCategory = useCallback(
@@ -845,22 +1070,16 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
       setCategories((prev) => [...prev, cat]);
 
       if (usingCloud && supabase) {
-        const { error } = await supabase.from("categories").insert({
-          id: cat.id,
-          user_id: userId,
-          name: cat.name,
-          color: cat.color,
+        await syncOrQueue({
+          kind: "upsert_category",
+          categoryId: cat.id,
+          payload: { id: cat.id, user_id: userId, name: cat.name, color: cat.color },
         });
-        if (error) {
-          setCategories((prev) => prev.filter((c) => c.id !== cat.id));
-          notify(error.message, "error");
-          return null;
-        }
       }
       notify(`Category "${clean}" created.`, "success");
       return cat;
     },
-    [usingCloud, session, supabase, notify]
+    [usingCloud, session, supabase, syncOrQueue, notify]
   );
 
   const deleteCategory = useCallback(
@@ -868,11 +1087,11 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
       setCategories((prev) => prev.filter((c) => c.id !== id));
       setTasks((prev) => prev.map((t) => (t.category_id === id ? { ...t, category_id: null } : t)));
       if (usingCloud && supabase) {
-        await supabase.from("categories").delete().eq("id", id);
+        await syncOrQueue({ kind: "delete_category", categoryId: id });
       }
       notify("Category removed.", "info");
     },
-    [usingCloud, supabase, notify]
+    [usingCloud, supabase, syncOrQueue, notify]
   );
 
   const loadSampleTasks = useCallback(async () => {
@@ -882,59 +1101,52 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
 
     if (usingCloud && supabase) {
       for (const t of samples) {
-        await supabase.from("tasks").insert({
-          id: t.id,
-          user_id: userId,
-          category_id: t.category_id,
-          title: t.title,
-          description: t.description,
-          status: t.status,
-          priority: t.priority,
-          tags: t.tags,
-          due_date: t.due_date,
-          recurrence: t.recurrence,
-          completed_at: t.completed_at,
-          is_archived: false,
-          is_trashed: false,
-          position: 0,
+        await syncOrQueue({
+          kind: "upsert_task",
+          taskId: t.id,
+          payload: stripSubtasks(t),
         });
-        if (t.subtasks.length > 0) {
-          await supabase.from("subtasks").insert(
-            t.subtasks.map((s) => ({
-              id: s.id,
-              task_id: s.task_id,
-              user_id: userId,
-              title: s.title,
-              is_completed: s.is_completed,
-              position: s.position,
-            }))
-          );
+        for (const st of t.subtasks) {
+          await syncOrQueue({
+            kind: "upsert_subtask",
+            subtaskId: st.id,
+            taskId: t.id,
+            payload: st,
+          });
         }
       }
     }
     notify("Loaded sample tasks to explore!", "success");
-  }, [usingCloud, session, categories, supabase, notify]);
+  }, [usingCloud, session, categories, supabase, syncOrQueue, notify]);
 
   const clearAllLocalData = useCallback(async () => {
-    if (usingCloud && supabase && session?.user) {
-      await supabase.from("tasks").delete().eq("user_id", session.user.id);
-    }
+    const existingIds = tasksRef.current.map((t) => t.id);
     setTasks([]);
-    if (!usingCloud && typeof window !== "undefined") {
+    if (usingCloud && supabase && session?.user) {
+      for (const id of existingIds) {
+        await syncOrQueue({ kind: "delete_task", taskId: id });
+      }
+    } else if (typeof window !== "undefined") {
       localStorage.removeItem(STORAGE_KEYS.tasks);
     }
     notify("All tasks cleared.", "info");
-  }, [usingCloud, supabase, session, notify]);
+  }, [usingCloud, supabase, session, syncOrQueue, notify]);
 
   const refreshData = useCallback(async () => {
     if (usingCloud && session?.user) {
+      await flushSyncQueue(session.user.id);
       await fetchCloudData(session.user.id);
-      notify("Synced with Supabase.", "success");
+      notify(
+        queueRef.current.length === 0
+          ? "Synced with Supabase."
+          : `${queueRef.current.length} change(s) still queued offline.`,
+        queueRef.current.length === 0 ? "success" : "info"
+      );
     } else {
-      loadLocalData();
+      loadCache(null);
       notify("Workspace refreshed.", "info");
     }
-  }, [usingCloud, session, fetchCloudData, loadLocalData, notify]);
+  }, [usingCloud, session, flushSyncQueue, fetchCloudData, loadCache, notify]);
 
   const value: TaskFlowContextValue = {
     tasks,
@@ -947,6 +1159,7 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
     isLoading,
     isOnline,
     isSyncing,
+    pendingSyncCount,
     toasts,
     resolvedTheme,
     notify,
@@ -968,6 +1181,7 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
     reorderTasks,
     addSubtask,
     addMultipleSubtasks,
+    updateSubtask,
     toggleSubtask,
     deleteSubtask,
     createCategory,

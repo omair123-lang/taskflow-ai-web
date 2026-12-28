@@ -3,9 +3,11 @@
 import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  Check,
   Loader2,
   Mic,
   MicOff,
+  Pencil,
   Plus,
   Sparkles,
   Trash2,
@@ -40,6 +42,7 @@ export function TaskModal({
     updateTask,
     addMultipleSubtasks,
     addSubtask,
+    updateSubtask,
     toggleSubtask,
     deleteSubtask,
     createCategory,
@@ -57,12 +60,18 @@ export function TaskModal({
   const [recurrence, setRecurrence] = useState<Recurrence>("none");
   const [draftSubtasks, setDraftSubtasks] = useState<string[]>([]);
   const [newSubtask, setNewSubtask] = useState("");
+  const [editingSubtaskId, setEditingSubtaskId] = useState<string | null>(null);
+  const [editingSubtaskTitle, setEditingSubtaskTitle] = useState("");
   const [newCatName, setNewCatName] = useState("");
   const [showNewCat, setShowNewCat] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiNote, setAiNote] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const editingTaskRef = React.useRef<Task | null | undefined>(editingTask);
+  useEffect(() => {
+    editingTaskRef.current = editingTask;
+  }, [editingTask]);
 
   const voice = useVoiceInput(
     (transcript) => {
@@ -72,25 +81,30 @@ export function TaskModal({
     profile.ai_language === "hindi" ? "hi-IN" : "en-IN"
   );
 
+  const editingId = editingTask?.id ?? null;
+
   useEffect(() => {
     if (!isOpen) return;
     queueMicrotask(() => {
       setError(null);
       setAiNote(null);
       setNewSubtask("");
+      setEditingSubtaskId(null);
+      setEditingSubtaskTitle("");
       setShowNewCat(false);
       setNewCatName("");
 
-      if (editingTask) {
-        setTitle(editingTask.title);
-        setDescription(editingTask.description);
-        setStatus(editingTask.status);
-        setPriority(editingTask.priority);
-        setCategoryId(editingTask.category_id ?? "");
-        setTagsInput(editingTask.tags.join(", "));
-        setDueDate(formatTimeInput(editingTask.due_date));
-        setReminderAt(formatDateTimeLocal(editingTask.reminder_at));
-        setRecurrence(editingTask.recurrence);
+      const current = editingTaskRef.current;
+      if (current) {
+        setTitle(current.title);
+        setDescription(current.description);
+        setStatus(current.status);
+        setPriority(current.priority);
+        setCategoryId(current.category_id ?? "");
+        setTagsInput(current.tags.join(", "));
+        setDueDate(formatTimeInput(current.due_date));
+        setReminderAt(formatDateTimeLocal(current.reminder_at));
+        setRecurrence(current.recurrence);
         setDraftSubtasks([]);
       } else {
         setTitle("");
@@ -105,7 +119,8 @@ export function TaskModal({
         setDraftSubtasks([]);
       }
     });
-  }, [isOpen, editingTask, defaultStatus, defaultDueDate, categories]);
+    // Reset only when opening or switching to a different task ID so editing subtasks never wipes form inputs
+  }, [isOpen, editingId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleAddSubtask = async () => {
     const clean = newSubtask.trim();
@@ -496,36 +511,87 @@ export function TaskModal({
                 </span>
                 <div className="space-y-1.5">
                   {editingTask
-                    ? existingSubtasks.map((st) => (
-                        <div
-                          key={st.id}
-                          className="flex items-center gap-2 rounded-lg bg-[var(--surface-muted)] px-2.5 py-1.5"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={st.is_completed}
-                            onChange={() => toggleSubtask(editingTask.id, st.id)}
-                            className="h-4 w-4 accent-[var(--accent)]"
-                          />
-                          <span
-                            className={`flex-1 text-xs ${
-                              st.is_completed
-                                ? "text-[var(--text-subtle)] line-through"
-                                : "text-[var(--text)]"
-                            }`}
+                    ? existingSubtasks.map((st) => {
+                        const isEditingSub = editingSubtaskId === st.id;
+                        return (
+                          <div
+                            key={st.id}
+                            className="flex items-center gap-2 rounded-lg bg-[var(--surface-muted)] px-2.5 py-1.5"
                           >
-                            {st.title}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => deleteSubtask(editingTask.id, st.id)}
-                            className="text-[var(--text-subtle)] hover:text-[var(--danger)]"
-                            aria-label="Delete subtask"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      ))
+                            <input
+                              type="checkbox"
+                              checked={st.is_completed}
+                              onChange={() => toggleSubtask(editingTask.id, st.id)}
+                              className="h-4 w-4 accent-[var(--accent)]"
+                            />
+                            {isEditingSub ? (
+                              <input
+                                type="text"
+                                value={editingSubtaskTitle}
+                                onChange={(e) => setEditingSubtaskTitle(e.target.value)}
+                                onKeyDown={async (e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    if (editingSubtaskTitle.trim()) {
+                                      await updateSubtask(editingTask.id, st.id, editingSubtaskTitle);
+                                    }
+                                    setEditingSubtaskId(null);
+                                  } else if (e.key === "Escape") {
+                                    setEditingSubtaskId(null);
+                                  }
+                                }}
+                                autoFocus
+                                className="flex-1 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 text-xs text-[var(--text)] focus:border-[var(--accent)] focus:outline-none"
+                              />
+                            ) : (
+                              <span
+                                className={`flex-1 text-xs ${
+                                  st.is_completed
+                                    ? "text-[var(--text-subtle)] line-through"
+                                    : "text-[var(--text)]"
+                                }`}
+                              >
+                                {st.title}
+                              </span>
+                            )}
+                            {isEditingSub ? (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  if (editingSubtaskTitle.trim()) {
+                                    await updateSubtask(editingTask.id, st.id, editingSubtaskTitle);
+                                  }
+                                  setEditingSubtaskId(null);
+                                }}
+                                className="text-[var(--ok)] hover:opacity-80"
+                                aria-label="Save subtask"
+                              >
+                                <Check className="h-3.5 w-3.5" />
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingSubtaskId(st.id);
+                                  setEditingSubtaskTitle(st.title);
+                                }}
+                                className="text-[var(--text-subtle)] hover:text-[var(--accent)]"
+                                aria-label="Edit subtask"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => deleteSubtask(editingTask.id, st.id)}
+                              className="text-[var(--text-subtle)] hover:text-[var(--danger)]"
+                              aria-label="Delete subtask"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        );
+                      })
                     : draftSubtasks.map((st, idx) => (
                         <div
                           key={`${st}-${idx}`}

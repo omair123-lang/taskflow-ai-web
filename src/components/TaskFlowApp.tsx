@@ -57,6 +57,7 @@ export function TaskFlowApp() {
     authMode,
     isOnline,
     isSyncing,
+    pendingSyncCount,
     isLoading,
     resolvedTheme,
     setTheme,
@@ -66,12 +67,17 @@ export function TaskFlowApp() {
   const [view, setView] = useState<AppView>("dashboard");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
-  const [editingTask, setEditingTask] = useState<Task | null>(null);
+  const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [defaultStatus, setDefaultStatus] = useState<TaskStatus>("todo");
   const [defaultDueDate, setDefaultDueDate] = useState<string | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  const editingTask = useMemo(
+    () => (editingTaskId ? tasks.find((t) => t.id === editingTaskId) ?? null : null),
+    [editingTaskId, tasks]
+  );
 
   const counts = useMemo(() => {
     const active = tasks.filter((t) => !t.is_archived && !t.is_trashed && t.status !== "done").length;
@@ -81,14 +87,14 @@ export function TaskFlowApp() {
   }, [tasks]);
 
   const openNewTask = (status: TaskStatus = "todo", dueDate: string | null = null) => {
-    setEditingTask(null);
+    setEditingTaskId(null);
     setDefaultStatus(status);
     setDefaultDueDate(dueDate);
     setModalOpen(true);
   };
 
   const openEditTask = (task: Task) => {
-    setEditingTask(task);
+    setEditingTaskId(task.id);
     setModalOpen(true);
   };
 
@@ -269,7 +275,13 @@ export function TaskFlowApp() {
             ) : (
               <WifiOff className="h-3.5 w-3.5 text-[var(--warn)]" />
             )}
-            {isOnline ? "Online" : "Offline"}
+            {isOnline
+              ? pendingSyncCount > 0
+                ? `${pendingSyncCount} syncing`
+                : "Online"
+              : pendingSyncCount > 0
+              ? `Offline (${pendingSyncCount})`
+              : "Offline"}
           </span>
           <div className="flex items-center gap-1">
             <button
