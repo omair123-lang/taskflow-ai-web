@@ -21,7 +21,7 @@ import type {
   UserProfile,
 } from "@/types/task";
 import { getSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase/client";
-import { generateId, getNextRecurringDate } from "@/lib/utils";
+import { assetUrl, generateId, getNextRecurringDate } from "@/lib/utils";
 import { createSampleDataset } from "@/lib/sample-data";
 
 export interface ToastItem {
@@ -195,7 +195,7 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener("offline", onOffline);
 
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
+      navigator.serviceWorker.register(assetUrl("/sw.js")).catch(() => {});
     }
 
     try {
@@ -213,8 +213,9 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
     };
   }, [notify]);
 
-  // Fetch safe AI/Supabase configuration flags from server
+  // Fetch safe AI/Supabase configuration flags from server (skip on static export)
   useEffect(() => {
+    if (process.env.NEXT_PUBLIC_STATIC_EXPORT === "true") return;
     fetch("/api/ai/status")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
@@ -408,7 +409,7 @@ export function TaskFlowProvider({ children }: { children: React.ReactNode }) {
         if (reminderTime <= now && now - reminderTime < 30 * 60 * 1000) {
           new Notification("TaskFlow AI Reminder", {
             body: task.title,
-            icon: "/icons/icon-192.png",
+            icon: assetUrl("/icons/icon-192.png"),
           });
           remindedIdsRef.current.add(task.id);
           try {

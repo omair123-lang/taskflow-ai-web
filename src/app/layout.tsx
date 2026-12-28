@@ -15,19 +15,21 @@ const jetbrains = JetBrains_Mono({
   display: "swap",
 });
 
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
+
 export const metadata: Metadata = {
   title: "TaskFlow AI — Smart Task Management & Productivity",
   description:
     "Organize tasks, Kanban boards, calendar schedules, and AI-powered daily plans with offline PWA support and Supabase PostgreSQL sync.",
-  manifest: "/manifest.json",
+  manifest: `${basePath}/manifest.json`,
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
     title: "TaskFlow AI",
   },
   icons: {
-    icon: "/icons/icon-192.png",
-    apple: "/icons/apple-touch-icon.png",
+    icon: `${basePath}/icons/icon-192.png`,
+    apple: `${basePath}/icons/apple-touch-icon.png`,
   },
 };
 

@@ -17,6 +17,7 @@ import type { AiParsedTask, AiPlanBlock, AiRecommendation } from "@/types/task";
 import { useVoiceInput } from "@/hooks/useVoiceInput";
 import { PriorityBadge } from "@/components/Badges";
 import { formatDueDate } from "@/lib/utils";
+import { localDailyPlan, localParseTask } from "@/lib/ai-fallback";
 
 export function AiAssistantView() {
   const { tasks, categories, profile, aiStatus, createTask, notify } = useTaskFlow();
@@ -59,12 +60,13 @@ export function AiAssistantView() {
           categories: categories.map((c) => c.name),
         }),
       });
+      if (!res.ok) throw new Error("API unavailable");
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Could not parse task");
       setParsedTask(data.task);
       setParseProvider(data.provider || "smart-local");
-    } catch (err) {
-      notify(err instanceof Error ? err.message : "AI parsing failed", "error");
+    } catch {
+      setParsedTask(localParseTask(clean, categories.map((c) => c.name)));
+      setParseProvider("smart-local");
     } finally {
       setParsing(false);
     }
@@ -91,17 +93,17 @@ export function AiAssistantView() {
 
   const handleGeneratePlan = async () => {
     setPlanning(true);
-    try {
-      const openTasks = tasks
-        .filter((t) => !t.is_archived && !t.is_trashed && t.status !== "done")
-        .slice(0, 30)
-        .map((t) => ({
-          title: t.title,
-          priority: t.priority,
-          status: t.status,
-          due_date: t.due_date,
-        }));
+    const openTasks = tasks
+      .filter((t) => !t.is_archived && !t.is_trashed && t.status !== "done")
+      .slice(0, 30)
+      .map((t) => ({
+        title: t.title,
+        priority: t.priority,
+        status: t.status,
+        due_date: t.due_date,
+      }));
 
+    try {
       const res = await fetch("/api/ai/plan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -111,15 +113,20 @@ export function AiAssistantView() {
           dailyGoal: profile.daily_goal,
         }),
       });
+      if (!res.ok) throw new Error("API unavailable");
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Planning failed");
       setPlanSummary(data.summary || "");
       setPlanBlocks(Array.isArray(data.plan) ? data.plan : []);
       setRecommendations(Array.isArray(data.recommendations) ? data.recommendations : []);
       setPlanProvider(data.provider || "smart-local");
       notify("Daily plan generated!", "success");
-    } catch (err) {
-      notify(err instanceof Error ? err.message : "Could not generate plan", "error");
+    } catch {
+      const fallback = localDailyPlan(openTasks, profile.ai_language, profile.daily_goal);
+      setPlanSummary(fallback.summary);
+      setPlanBlocks(fallback.plan);
+      setRecommendations(fallback.recommendations);
+      setPlanProvider("smart-local");
+      notify("Daily plan generated!", "success");
     } finally {
       setPlanning(false);
     }

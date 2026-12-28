@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { useTaskFlow } from "@/contexts/TaskFlowProvider";
 import { authSchema, categorySchema } from "@/lib/validators";
-import { CATEGORY_COLORS } from "@/lib/utils";
+import { assetUrl, CATEGORY_COLORS } from "@/lib/utils";
 import { exportTasksToCSV, exportTasksToPDF } from "@/lib/export";
 import type { AiLanguage, ThemeMode } from "@/types/task";
 
@@ -81,7 +81,7 @@ export function SettingsView() {
         await updateProfile({ notifications_enabled: true });
         new Notification("TaskFlow AI", {
           body: "Reminders enabled successfully!",
-          icon: "/icons/icon-192.png",
+          icon: assetUrl("/icons/icon-192.png"),
         });
       } else {
         notify("Notification permission was denied.", "error");

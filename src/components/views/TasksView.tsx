@@ -38,6 +38,7 @@ import type { Priority, Task, TaskFilters, TaskStatus } from "@/types/task";
 import { PRIORITY_WEIGHT, cn, formatDueDate, isTaskDueToday, isTaskOverdue } from "@/lib/utils";
 import { PriorityBadge, StatusPill } from "@/components/Badges";
 import { exportTasksToCSV, exportTasksToPDF } from "@/lib/export";
+import { localBreakdownTask } from "@/lib/ai-fallback";
 
 interface TasksViewProps {
   onNewTask: () => void;
@@ -368,7 +369,8 @@ export function TasksView({ onNewTask, onEditTask, searchInputRef }: TasksViewPr
         await updateTask(task.id, { priority: data.suggested_priority });
       }
     } catch {
-      notify("Could not run AI breakdown right now.", "error");
+      const fallback = localBreakdownTask(task.title, task.description, profile.ai_language);
+      await addMultipleSubtasks(task.id, fallback.subtasks);
     }
   };
 

@@ -24,7 +24,7 @@ import {
 import Image from "next/image";
 import { useTaskFlow } from "@/contexts/TaskFlowProvider";
 import type { AppView, Task, TaskStatus } from "@/types/task";
-import { cn } from "@/lib/utils";
+import { assetUrl, cn } from "@/lib/utils";
 import { DashboardView } from "@/components/views/DashboardView";
 import { TasksView } from "@/components/views/TasksView";
 import { KanbanView } from "@/components/views/KanbanView";
@@ -154,7 +154,7 @@ export function TaskFlowApp() {
           className="flex items-center gap-2.5 text-left"
         >
           <Image
-            src="/icons/icon-192.png"
+            src={assetUrl("/icons/icon-192.png")}
             alt="TaskFlow AI logo"
             width={34}
             height={34}
@@ -331,7 +331,7 @@ export function TaskFlowApp() {
       <div className="flex min-h-screen items-center justify-center bg-[var(--bg)]">
         <div className="flex flex-col items-center gap-3">
           <Image
-            src="/icons/icon-192.png"
+            src={assetUrl("/icons/icon-192.png")}
             alt="TaskFlow AI"
             width={44}
             height={44}
@@ -390,7 +390,7 @@ export function TaskFlowApp() {
             </button>
             <div className="flex items-center gap-2">
               <Image
-                src="/icons/icon-192.png"
+                src={assetUrl("/icons/icon-192.png")}
                 alt="TaskFlow AI"
                 width={26}
                 height={26}
