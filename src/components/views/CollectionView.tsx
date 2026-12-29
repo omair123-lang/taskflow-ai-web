@@ -5,6 +5,7 @@ import { Archive, RotateCcw, Trash2 } from "lucide-react";
 import { useTaskFlow } from "@/contexts/TaskFlowProvider";
 import { PriorityBadge } from "@/components/Badges";
 import { formatDueDate } from "@/lib/utils";
+import { SplitText } from "@/components/motion/SplitText";
 
 export function CollectionView({ mode }: { mode: "archive" | "trash" }) {
   const { tasks, archiveTask, trashTask, restoreTask, deleteTaskPermanently, emptyTrash } =
@@ -22,9 +23,12 @@ export function CollectionView({ mode }: { mode: "archive" | "trash" }) {
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">
-            {isTrash ? "Trash" : "Archive"}
-          </h1>
+          <SplitText
+            text={isTrash ? "Trash" : "Archive"}
+            as="h1"
+            mode="chars"
+            className="text-2xl font-bold tracking-tight text-[var(--text)]"
+          />
           <p className="text-sm text-[var(--text-muted)]">
             {isTrash
               ? `${items.length} trashed task(s). Restore anytime or delete permanently.`

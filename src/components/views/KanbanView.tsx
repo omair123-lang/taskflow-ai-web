@@ -18,6 +18,7 @@ import { useTaskFlow } from "@/contexts/TaskFlowProvider";
 import type { Task, TaskStatus } from "@/types/task";
 import { cn, formatDueDate, isTaskOverdue } from "@/lib/utils";
 import { PriorityBadge } from "@/components/Badges";
+import { SplitText } from "@/components/motion/SplitText";
 
 interface KanbanViewProps {
   onNewTask: (status?: TaskStatus) => void;
@@ -56,7 +57,7 @@ function KanbanCard({
       {...attributes}
       {...listeners}
       className={cn(
-        "cursor-grab touch-none rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3.5 transition active:cursor-grabbing",
+        "cursor-grab touch-none rounded-xl border border-[var(--border)] bg-[var(--surface)]/95 p-3.5 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-1 hover:border-[var(--accent)]/45 hover:shadow-lg hover:shadow-black/10 active:cursor-grabbing",
         isDragging && "z-30 opacity-90 shadow-2xl ring-2 ring-[var(--accent)]"
       )}
     >
@@ -228,7 +229,12 @@ export function KanbanView({ onNewTask, onEditTask }: KanbanViewProps) {
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">Kanban Board</h1>
+          <SplitText
+            text="Kanban Board"
+            as="h1"
+            mode="chars"
+            className="text-2xl font-bold tracking-tight text-[var(--text)]"
+          />
           <p className="text-sm text-[var(--text-muted)]">
             Drag cards across columns or use arrow buttons on mobile.
           </p>

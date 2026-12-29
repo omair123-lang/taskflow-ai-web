@@ -21,6 +21,7 @@ import { authSchema, categorySchema } from "@/lib/validators";
 import { assetUrl, CATEGORY_COLORS } from "@/lib/utils";
 import { exportTasksToCSV, exportTasksToPDF } from "@/lib/export";
 import type { AiLanguage, ThemeMode } from "@/types/task";
+import { SplitText } from "@/components/motion/SplitText";
 
 export function SettingsView() {
   const {
@@ -136,9 +137,12 @@ export function SettingsView() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">
-          Settings &amp; Account
-        </h1>
+        <SplitText
+          text="Settings & Account"
+          as="h1"
+          mode="chars"
+          className="text-2xl font-bold tracking-tight text-[var(--text)]"
+        />
         <p className="text-sm text-[var(--text-muted)]">
           Manage your profile, free-tier Supabase sync, theme, categories, and exports.
         </p>

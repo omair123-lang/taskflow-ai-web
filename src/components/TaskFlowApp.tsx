@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import {
   Archive,
   Calendar,
@@ -35,6 +35,7 @@ import { SettingsView } from "@/components/views/SettingsView";
 import { TaskModal } from "@/components/TaskModal";
 import { ToastContainer } from "@/components/ToastContainer";
 import { ShortcutsModal } from "@/components/ShortcutsModal";
+import { InteractiveBackground } from "@/components/motion/InteractiveBackground";
 
 const PRIMARY_NAV: Array<{ id: AppView; label: string; shortLabel: string; icon: React.ElementType }> = [
   { id: "dashboard", label: "Dashboard", shortLabel: "Home", icon: LayoutDashboard },
@@ -205,27 +206,37 @@ export function TaskFlowApp() {
           const Icon = item.icon;
           const active = view === item.id;
           return (
-            <button
+            <motion.button
               key={item.id}
               type="button"
               onClick={() => navigate(item.id)}
+              whileHover={{ x: 3 }}
+              whileTap={{ scale: 0.98 }}
+              transition={{ type: "spring", stiffness: 450, damping: 28 }}
               className={cn(
-                "flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition",
+                "relative flex w-full items-center justify-between overflow-hidden rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
                 active
-                  ? "bg-[var(--accent-soft)] text-[var(--accent)]"
-                  : "text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+                  ? "text-[var(--accent)]"
+                  : "text-[var(--text-muted)] hover:bg-[var(--surface-muted)]/80 hover:text-[var(--text)]"
               )}
             >
-              <span className="flex items-center gap-2.5">
+              {active && (
+                <motion.span
+                  layoutId="sidebar-active-pill"
+                  transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                  className="absolute inset-0 rounded-xl bg-[var(--accent-soft)]"
+                />
+              )}
+              <span className="relative z-10 flex items-center gap-2.5">
                 <Icon className="h-4 w-4" />
                 {item.label}
               </span>
               {item.id === "tasks" && counts.active > 0 && (
-                <span className="rounded-md bg-[var(--surface)] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-[var(--text-muted)]">
+                <span className="relative z-10 rounded-md bg-[var(--surface)] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-[var(--text-muted)]">
                   {counts.active}
                 </span>
               )}
-            </button>
+            </motion.button>
           );
         })}
 
@@ -357,11 +368,14 @@ export function TaskFlowApp() {
   }
 
   return (
-    <div className="flex min-h-screen bg-[var(--bg)] text-[var(--text)]">
-      {/* Desktop Sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-[252px] shrink-0 border-r border-[var(--border)] bg-[var(--surface)] md:block">
-        {renderSidebarContent()}
-      </aside>
+    <MotionConfig reducedMotion="user">
+      <div className="relative flex min-h-screen bg-[var(--bg)] text-[var(--text)]">
+        <InteractiveBackground theme={resolvedTheme} />
+
+        {/* Desktop Sidebar */}
+        <aside className="sticky top-0 z-20 hidden h-screen w-[252px] shrink-0 border-r border-[var(--border)] bg-[var(--surface)]/85 backdrop-blur-md md:block">
+          {renderSidebarContent()}
+        </aside>
 
       {/* Mobile Drawer */}
       <AnimatePresence>
@@ -388,9 +402,9 @@ export function TaskFlowApp() {
       </AnimatePresence>
 
       {/* Main Content Area */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
         {/* Mobile Header */}
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface)]/95 px-4 py-3 backdrop-blur md:hidden">
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface)]/85 px-4 py-3 backdrop-blur-md md:hidden">
           <div className="flex items-center gap-2.5">
             <button
               type="button"
@@ -483,24 +497,32 @@ export function TaskFlowApp() {
         {/* Mobile Thumb-Friendly Bottom Nav */}
         <nav
           aria-label="Mobile bottom navigation"
-          className="pb-safe fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-[var(--border)] bg-[var(--surface)]/95 px-2 pt-2 backdrop-blur md:hidden"
+          className="pb-safe fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-[var(--border)] bg-[var(--surface)]/85 px-2 pt-2 backdrop-blur-md md:hidden"
         >
           {PRIMARY_NAV.map((item) => {
             const Icon = item.icon;
             const active = view === item.id;
             return (
-              <button
+              <motion.button
                 key={item.id}
                 type="button"
+                whileTap={{ scale: 0.9 }}
                 onClick={() => navigate(item.id)}
                 className={cn(
-                  "flex flex-col items-center gap-0.5 rounded-xl py-1 text-[10px] font-semibold transition",
+                  "relative flex flex-col items-center gap-0.5 rounded-xl py-1 text-[10px] font-semibold transition-colors",
                   active ? "text-[var(--accent)]" : "text-[var(--text-subtle)]"
                 )}
               >
+                {active && (
+                  <motion.span
+                    layoutId="mobile-tab-pill"
+                    transition={{ type: "spring", stiffness: 460, damping: 32 }}
+                    className="absolute inset-x-2 -top-2 h-0.5 rounded-full bg-[var(--accent)]"
+                  />
+                )}
                 <Icon className="h-5 w-5" />
                 {item.shortLabel}
-              </button>
+              </motion.button>
             );
           })}
         </nav>
@@ -517,5 +539,6 @@ export function TaskFlowApp() {
       <ShortcutsModal isOpen={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <ToastContainer />
     </div>
+    </MotionConfig>
   );
 }

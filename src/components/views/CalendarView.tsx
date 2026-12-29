@@ -19,6 +19,7 @@ import { useTaskFlow } from "@/contexts/TaskFlowProvider";
 import type { Task } from "@/types/task";
 import { cn } from "@/lib/utils";
 import { PriorityBadge } from "@/components/Badges";
+import { SplitText } from "@/components/motion/SplitText";
 
 interface CalendarViewProps {
   onNewTaskForDate: (dateIso: string) => void;
@@ -53,7 +54,12 @@ export function CalendarView({ onNewTaskForDate, onEditTask }: CalendarViewProps
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">Calendar</h1>
+          <SplitText
+            text="Calendar"
+            as="h1"
+            mode="chars"
+            className="text-2xl font-bold tracking-tight text-[var(--text)]"
+          />
           <p className="text-sm text-[var(--text-muted)]">
             Tap any date to view deadlines or schedule a new task.
           </p>

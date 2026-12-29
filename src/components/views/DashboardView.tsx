@@ -29,6 +29,9 @@ import { useTaskFlow } from "@/contexts/TaskFlowProvider";
 import type { AppView, Task } from "@/types/task";
 import { formatDueDate, isTaskDueToday, isTaskOverdue } from "@/lib/utils";
 import { PriorityBadge } from "@/components/Badges";
+import { motion } from "framer-motion";
+import { SplitText } from "@/components/motion/SplitText";
+import { MotionCard } from "@/components/motion/MotionCard";
 
 interface DashboardViewProps {
   onNavigate: (view: AppView) => void;
@@ -147,9 +150,12 @@ export function DashboardView({ onNavigate, onNewTask, onEditTask }: DashboardVi
       {/* Header row */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">
-            {format(new Date(), "EEEE, MMM d")}
-          </h1>
+          <SplitText
+            text={format(new Date(), "EEEE, MMM d")}
+            as="h1"
+            mode="chars"
+            className="text-2xl font-bold tracking-tight text-[var(--text)]"
+          />
           <p className="mt-0.5 text-sm text-[var(--text-muted)]">
             {stats.total === 0
               ? "Your workspace is ready. Create your first task or load sample tasks."
@@ -157,22 +163,26 @@ export function DashboardView({ onNavigate, onNewTask, onEditTask }: DashboardVi
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
+          <motion.button
             type="button"
+            whileHover={{ y: -2, scale: 1.02 }}
+            whileTap={{ scale: 0.97 }}
             onClick={() => onNavigate("ai")}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-sm font-medium text-[var(--text)] transition hover:bg-[var(--surface-muted)]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)]/90 px-3.5 py-2 text-sm font-medium text-[var(--text)] transition hover:border-[var(--accent)]/50 hover:bg-[var(--surface-muted)]"
           >
             <Sparkles className="h-4 w-4 text-[var(--accent)]" />
             AI Planner
-          </button>
-          <button
+          </motion.button>
+          <motion.button
             type="button"
+            whileHover={{ y: -2, scale: 1.02 }}
+            whileTap={{ scale: 0.97 }}
             onClick={onNewTask}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--accent-fg)] transition hover:bg-[var(--accent-hover)]"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--accent-fg)] shadow-sm transition hover:bg-[var(--accent-hover)]"
           >
             <Plus className="h-4 w-4" />
             New Task
-          </button>
+          </motion.button>
         </div>
       </div>
 
@@ -210,22 +220,19 @@ export function DashboardView({ onNavigate, onNewTask, onEditTask }: DashboardVi
 
       {/* KPI cards */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {metricCards.map((card) => {
+        {metricCards.map((card, index) => {
           const Icon = card.icon;
           return (
-            <div
-              key={card.label}
-              className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 transition hover:border-[var(--border-strong)]"
-            >
+            <MotionCard key={card.label} delay={index * 0.05} className="p-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-[var(--text-muted)]">{card.label}</span>
-                <Icon className={`h-4 w-4 ${card.tone}`} />
+                <Icon className={`h-4 w-4 transition-transform duration-200 group-hover:scale-110 ${card.tone}`} />
               </div>
               <div className={`mt-2 text-2xl font-bold tabular-nums sm:text-3xl ${card.tone}`}>
                 {card.value}
               </div>
               <div className="mt-1 text-xs text-[var(--text-subtle)]">{card.hint}</div>
-            </div>
+            </MotionCard>
           );
         })}
       </div>
@@ -233,7 +240,7 @@ export function DashboardView({ onNavigate, onNewTask, onEditTask }: DashboardVi
       {/* Charts & goal row */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* Weekly productivity chart */}
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 lg:col-span-2">
+        <MotionCard delay={0.18} lift={-2} className="p-4 sm:p-5 lg:col-span-2">
           <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-sm font-semibold text-[var(--text)]">Weekly Productivity</h2>
@@ -275,17 +282,19 @@ export function DashboardView({ onNavigate, onNewTask, onEditTask }: DashboardVi
                     fontSize: 12,
                     color: "var(--text)",
                   }}
+                  labelStyle={{ color: "var(--text)", fontWeight: 600 }}
+                  itemStyle={{ color: "var(--text)" }}
                 />
                 <Bar dataKey="created" name="Created" fill="var(--border-strong)" radius={[4, 4, 0, 0]} maxBarSize={24} />
                 <Bar dataKey="completed" name="Completed" fill="var(--accent)" radius={[4, 4, 0, 0]} maxBarSize={24} />
               </BarChart>
             </ResponsiveContainer>
           </div>
-        </div>
+        </MotionCard>
 
         {/* Daily Goal & Priority Mix */}
         <div className="flex flex-col gap-4">
-          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
+          <MotionCard delay={0.22} lift={-2} className="p-4 sm:p-5">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold text-[var(--text)]">Daily Goal</h2>
               <span className="text-xs font-semibold tabular-nums text-[var(--accent)]">
@@ -303,9 +312,9 @@ export function DashboardView({ onNavigate, onNewTask, onEditTask }: DashboardVi
                 ? "Daily goal hit! Great consistency today."
                 : `${Math.max(0, profile.daily_goal - stats.completedToday)} more task(s) to reach your goal.`}
             </p>
-          </div>
+          </MotionCard>
 
-          <div className="flex-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
+          <MotionCard delay={0.26} lift={-2} className="flex-1 p-4 sm:p-5">
             <h2 className="text-sm font-semibold text-[var(--text)]">Open by Priority</h2>
             {priorityData.length === 0 ? (
               <div className="flex h-36 items-center justify-center text-xs text-[var(--text-subtle)]">
@@ -358,7 +367,7 @@ export function DashboardView({ onNavigate, onNewTask, onEditTask }: DashboardVi
                 </div>
               </div>
             )}
-          </div>
+          </MotionCard>
         </div>
       </div>
 
@@ -388,7 +397,12 @@ export function DashboardView({ onNavigate, onNewTask, onEditTask }: DashboardVi
             {focusList.map((task) => {
               const overdue = isTaskOverdue(task);
               return (
-                <div key={task.id} className="flex items-center gap-3 py-3">
+                <motion.div
+                  key={task.id}
+                  whileHover={{ x: 4 }}
+                  transition={{ type: "spring", stiffness: 450, damping: 28 }}
+                  className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-3 transition-colors hover:bg-[var(--surface-muted)]/60"
+                >
                   <button
                     type="button"
                     onClick={() => toggleTaskComplete(task.id)}
@@ -416,7 +430,7 @@ export function DashboardView({ onNavigate, onNewTask, onEditTask }: DashboardVi
                     </div>
                   </button>
                   <PriorityBadge priority={task.priority} compact />
-                </div>
+                </motion.div>
               );
             })}
           </div>

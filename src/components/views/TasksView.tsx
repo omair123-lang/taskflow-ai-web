@@ -39,6 +39,7 @@ import { PRIORITY_WEIGHT, cn, formatDueDate, isTaskDueToday, isTaskOverdue } fro
 import { PriorityBadge, StatusPill } from "@/components/Badges";
 import { exportTasksToCSV, exportTasksToPDF } from "@/lib/export";
 import { localBreakdownTask } from "@/lib/ai-fallback";
+import { SplitText } from "@/components/motion/SplitText";
 
 interface TasksViewProps {
   onNewTask: () => void;
@@ -96,7 +97,7 @@ function SortableTaskRow({
       ref={setNodeRef}
       style={style}
       className={cn(
-        "rounded-2xl border border-[var(--border)] bg-[var(--surface)] transition",
+        "rounded-2xl border border-[var(--border)] bg-[var(--surface)]/92 backdrop-blur-[2px] transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-[var(--accent)]/40 hover:shadow-md hover:shadow-black/5 dark:hover:shadow-black/30",
         isDragging && "z-20 shadow-xl ring-2 ring-[var(--accent)]"
       )}
     >
@@ -396,7 +397,12 @@ export function TasksView({ onNewTask, onEditTask, searchInputRef }: TasksViewPr
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">My Tasks</h1>
+          <SplitText
+            text="My Tasks"
+            as="h1"
+            mode="chars"
+            className="text-2xl font-bold tracking-tight text-[var(--text)]"
+          />
           <p className="text-sm text-[var(--text-muted)]">
             {filteredTasks.length} of {activeTasks.length} active tasks · Drag handle to reorder
           </p>

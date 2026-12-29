@@ -18,6 +18,7 @@ import { useVoiceInput } from "@/hooks/useVoiceInput";
 import { PriorityBadge } from "@/components/Badges";
 import { formatDueDate } from "@/lib/utils";
 import { localDailyPlan, localParseTask } from "@/lib/ai-fallback";
+import { SplitText } from "@/components/motion/SplitText";
 
 export function AiAssistantView() {
   const { tasks, categories, profile, aiStatus, createTask, notify } = useTaskFlow();
@@ -142,7 +143,12 @@ export function AiAssistantView() {
     <div className="space-y-6">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">AI Assistant</h1>
+          <SplitText
+            text="AI Assistant"
+            as="h1"
+            mode="chars"
+            className="text-2xl font-bold tracking-tight text-[var(--text)]"
+          />
           <p className="text-sm text-[var(--text-muted)]">
             Create tasks from natural language or voice, and generate your focused daily plan.
           </p>
